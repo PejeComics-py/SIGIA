@@ -28,6 +28,7 @@ async function verificarBaseDeDatos() {
                     lote_id int NOT NULL AUTO_INCREMENT,
                     nombre_lote varchar(50) NOT NULL,
                     estado_lote varchar(50) NOT NULL,
+                    fecha_actualizacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
                     PRIMARY KEY (lote_id)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
             `);
@@ -50,7 +51,7 @@ async function verificarBaseDeDatos() {
             await db.query(`
                 CREATE TABLE IF NOT EXISTS alerta (
                     alerta_id int NOT NULL AUTO_INCREMENT,
-                    fecha datetime DEFAULT NULL,
+                    fecha DATETIME DEFAULT NULL,
                     tipo_alerta varchar(50) DEFAULT NULL,
                     descripcion varchar(50) DEFAULT NULL,
                     lote_id int DEFAULT NULL,

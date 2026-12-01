@@ -79,8 +79,8 @@ app.post("/register", async (req,res) => {
     } finally {
         if (connect_db){
             await connect_db.end();
-        }
-    }
+        };
+    };
 });
 
 /*--- ENDPOINT RECUPERARR CONTRASEÑA ---*/
@@ -150,8 +150,61 @@ app.post('/recuperar-password', async(req,res) => {
     } finally {
         if (connect_db){
             await connect_db.end();
-        }
-    }
+        };
+    };
+});
+
+/*--- ENDPOINT LOTES ---*/
+app.get("/lotes", async (req,res) => {
+    /*When the page is load, sends information in json format*/
+    try {
+        connect_db = await mysql.createConnection(dbCredentials)
+        const [lotes] = await connect_db.query(`SELECT
+            lote_id,
+            nombre_lote,
+            estado_lote,
+            fecha_actualizacion
+            FROM lote 
+            ORDER BY lote_id
+        `);
+
+        if (lotes.length === 0) {
+            res.status(404).json({ mensaje: 'No hay lotes registrados en la base datos.'});
+            return 
+        };
+        res.json(lotes);
+    } catch(error) {
+        console.error(error)
+        res.status(500).json({ mensaje: "Error en el server"});
+    } finally {
+        if (connect_db){
+            await connect_db.end();
+        };
+    };
+});
+app.post("/lotes", async (req,res)=> {
+    try {
+        /*Add new lote to database*/
+        connect_db = await mysql.createConnection(dbCredentials);
+
+        const {nombre,estado} = req.body;
+        const nombreLote = String(nombre).trim().replace("/\s+/g", " ");
+
+        const [resultado] = await connect_db.execute(`INSERT INTO lote(
+            nombre_lote,estado_lote) VALUES (?,?) 
+        `, [nombreLote,estado]);
+
+        if (resultado.affectedRows > 0) {
+            res.json({mensaje: "¡Registro de lote Exitoso!"});
+        } 
+    } catch (error) {
+        console.log(error)
+        res.status(500).json({mensaje: "No se pudo guardar el lote."});
+    } finally {
+        if (connect_db){
+            await connect_db.end();
+        };
+    };
 });
 
 (async () => {

@@ -7,7 +7,7 @@ const listaLotes = document.getElementById('listaLotes');
 /*Obtener botones por ID y clase. Devuelve nodeList*/
 const botonesFiltros = document.querySelectorAll('#filtros .chip');
 /*Obtener objeto oculto para mostar mensaje de resultados*/
-const sinResultados = document.querySelectorAll('sinResultados');
+const sinResultados = document.getElementById('sinResultados');
 /*Diccionario de nombres para los filtros*/
 const nombres = { todos: 'Todos', riesgo: 'Riesgos', atencion: 'Atención', optimo: 'Óptimo' };
 /*Diccionario de estados para actualizarlos de los lotes*/
@@ -98,7 +98,7 @@ function mostarTarjetaFiltroSeleccionado() {
 };
 
 /*Referescar vista*/
-function actualizarVistaDeLotes() {
+function actualizarVistaLotes() {
     actualizarBotonesDeFiltro();
     mostarTarjetaFiltroSeleccionado();
 };
@@ -106,13 +106,13 @@ function actualizarVistaDeLotes() {
 /*Guardar el filtro persionado y referescar la pagina*/
 function seleccionarFiltro(boton) {
     filtroActual = boton.dataset.filtro;
-    actualizarVistaDeLotes();
+    actualizarVistaLotes();
 };
 
 /*--TARJETAS--*/
 /*Obtener la hora en formato español*/
-function obtenerHoraActual() {
-    const hora = new Date().toLocaleDateString('es-CO', {
+function obtenerHoraActual(fecha) {
+    const hora = new Date(fecha).toLocaleDateString('es-CO', {
         weekday: 'long',
         day: 'numeric',
         hour: '2-digit',
@@ -123,17 +123,17 @@ function obtenerHoraActual() {
 };
 
 /*TODO: configurar hora actual al formato del diseño en Figma*/
-function crearTarjetaLote(nombre, estado) {
+function crearTarjetaLote(lote) {
     /*Guarda la hora actual*/
-    const horaActual = obtenerHoraActual();
+    const horaActual = obtenerHoraActual(lote.fecha_actualizacion);
     /*Guarda los valores asociados al estado*/
-    const estadoAtual = ESTADOS[estado];
+    const estadoAtual = ESTADOS[lote.estado_lote];
 
     /*Crear una tarjeta temporal*/
-    const tarjetaTemporal = document.createElement('temp');
-    tarjetaTemporal.className = `lote-card estado-${estado}`;
-    tarjetaTemporal.dataset.estado = estado; 
-    tarjetaTemporal.href = 'sigiaLoteDetalle.html?lote='.concat(encodeURIComponent(nombre));
+    const tarjetaTemporal = document.createElement('a');
+    tarjetaTemporal.className = `lote-card estado-${lote.estado_lote}`;
+    tarjetaTemporal.dataset.estado = lote.estado_lote; 
+    tarjetaTemporal.href = 'sigiaLoteDetalle.html?lote='.concat(encodeURIComponent(lote.lote_id));
 
     tarjetaTemporal.innerHTML = `
         <div class="lote-title"></div>
@@ -146,12 +146,35 @@ function crearTarjetaLote(nombre, estado) {
         </div>
     `
     const tituloTarjeta = tarjetaTemporal.querySelector('.lote-title');
-    tituloTarjeta.textContent = nombre; 
+    tituloTarjeta.textContent = lote.nombre_lote; 
 
     return tarjetaTemporal;
 };
 
-/*--Agregar lotes--*/ 
+/*Cargar los lotes recibidos en el metodo GET*/
+async function cargarLotesBaseDeDatos(){
+    try {
+        const respuesta = await fetch('/lotes');
+        if(!respuesta.ok) {
+            const resultado = await respuesta.json()
+            throw new Error(resultado.mensaje);
+        };
+        const lotes = await respuesta.json();
+        listaLotes.innerHTML = "";
+        lotes.forEach(function (lote) {
+            try {
+                listaLotes.appendChild(crearTarjetaLote(lote));
+            } catch (error) {
+                console.error("No se pudo dibujar el lote: ",lote,error)
+            };
+        });
+    } catch(error) {
+        console.error(error);
+    };
+    actualizarVistaLotes();
+};
+
+/*--AGREGAR LOTES--*/ 
 const ventanaModalAgregarLote = document.getElementById('modalAgregarLote');
 const controlVentanaModal = bootstrap.Modal.getOrCreateInstance(ventanaModalAgregarLote)
 /*Agregar lotes form*/
@@ -223,7 +246,7 @@ function mostarErrorDelEstado(estadoSeleccionado) {
 }
 
 /*Ejecutar al pulsar el boton guardar, validamos datos y agregamos lotes*/
-function envioDeFormulario(evento) {
+async function envioDeFormulario(evento) {
     /*Preveenimos que se en envie el formulario*/
     evento.preventDefault();
 
@@ -244,18 +267,31 @@ function envioDeFormulario(evento) {
         return;
     };
 
-    //TODO: guardar en el backend los lotes
-    const tarjetaNueva = crearTarjetaLote(nombreDelLote,estadoDelLote);
-    listaLotes.appendChild(tarjetaNueva);
+    try {
+        const respuesta = await fetch("/lotes", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({nombre: nombreDelLote, estado: estadoDelLote})
+        });
+        const result = await respuesta.json()
+        if(!respuesta.ok) {
+            throw new Error(result.mensaje);
+        };
+    } catch (error) {
+        console.error(error);
+        mostarErrorDelNombre(error.message);
+        return;
+    };
 
     filtroActual = 'todos';
-    actualizarVistaDeLotes();
     controlVentanaModal.hide();
+    await cargarLotesBaseDeDatos();
 };
 
 /*--MAIN SCRIPT--*/
 /*Actualizar botones del filtro al ejecutar script*/
-actualizarBotonesDeFiltro();
+actualizarVistaLotes();
+cargarLotesBaseDeDatos();
 
 ventanaModalAgregarLote.addEventListener('show.bs.modal',reiniciarFormulario);
 formularioAgregarLote.addEventListener('submit', envioDeFormulario);

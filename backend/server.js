@@ -82,8 +82,36 @@ app.post("/register", async (req,res) => {
         };
     };
 });
+/*---ENDPOINT HOMEPAGE---*/
+app.get("/homepage", async (req,res) => {
+    /*When the page is load, sends information in json format*/
+    try {
+        connect_db = await mysql.createConnection(dbCredentials)
+        const [lotes] = await connect_db.query(`SELECT
+            lote_id,
+            nombre_lote,
+            estado_lote,
+            fecha_actualizacion
+            FROM lote 
+            ORDER BY lote_id
+        `);
 
-/*--- ENDPOINT RECUPERARR CONTRASEÑA ---*/
+        if (lotes.length === 0) {
+            res.status(404).json({ mensaje: 'No hay lotes registrados en la base datos.'});
+            return 
+        };
+        res.json(lotes);
+    } catch(error) {
+        console.error(error)
+        res.status(500).json({ mensaje: "Error en el server"});
+    } finally {
+        if (connect_db){
+            await connect_db.end();
+        };
+    };
+});
+
+/*--- ENDPOINT RECUPERAR CONTRASEÑA ---*/
 app.post('/recuperar-password', async(req,res) => {
     const {email} = req.body;
 

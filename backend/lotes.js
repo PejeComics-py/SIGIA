@@ -76,7 +76,6 @@ function actualizarBotonesDeFiltro() {
 /* Ocultar tarjetas que no cumplan el filtro*/
 function mostarTarjetaFiltroSeleccionado() {
     let cantidadDeTarjetasVisibles = 0;
-
     /* Traversar a traves del array */
     obtenerTarjetasDeLotes().forEach(function (tarjeta) {
         /* Guardar las tarjetas con el filtro actual*/
@@ -96,19 +95,19 @@ function mostarTarjetaFiltroSeleccionado() {
     } else {
         sinResultados.hidden = true;
     };
-}
+};
 
 /*Referescar vista*/
 function actualizarVistaDeLotes() {
     actualizarBotonesDeFiltro();
     mostarTarjetaFiltroSeleccionado();
-}
+};
 
 /*Guardar el filtro persionado y referescar la pagina*/
 function seleccionarFiltro(boton) {
     filtroActual = boton.dataset.filtro;
     actualizarVistaDeLotes();
-}
+};
 
 /*--TARJETAS--*/
 /*Obtener la hora en formato español*/
@@ -153,18 +152,113 @@ function crearTarjetaLote(nombre, estado) {
 };
 
 /*--Agregar lotes--*/ 
-/*TODO: Complete this code*/
 const ventanaModalAgregarLote = document.getElementById('modalAgregarLote');
 const controlVentanaModal = bootstrap.Modal.getOrCreateInstance(ventanaModalAgregarLote)
+/*Agregar lotes form*/
 const formularioAgregarLote = document.getElementById('formLote');
+/*Form values*/
 const campoNombreLote = document.getElementById('loteNombre');
 const campoEstadoLote = document.getElementById('loteEstado');
+/*Mensajes de error*/
 const mensajeErrorNombre = document.getElementById('errorNombre');
 const mensajeErrorDelEstado = document.getElementById('errorEstado');
+
+/*Reiniciar formulario*/
+function reiniciarFormulario() {
+    /*Resetear valores*/
+    formularioAgregarLote.reset();
+
+    /*Remover estado de invalido*/
+    campoNombreLote.classList.remove('is-invalid');
+    campoEstadoLote.classList.remove('is-invalid');
+
+    /*Ocultar mensajes de error*/
+    mensajeErrorNombre.hidden = true;
+    mensajeErrorDelEstado.hidden = true;
+};
+
+/*Busca espacios y reemplaza varios espacios con un espacio unico*/
+function normalizarNombreLote(texto) {
+    const textoSinEspacios = texto.trim();
+    return textoSinEspacios.replace(/\s+/g," ");
+};
+
+/*Verificar si ya existe un lote con ese nombre*/
+function nombreYaExistente(nombre){
+    const nombreLowerCase = nombre.toLowerCase();
+    
+    /*Returns true si algun nombre coincide*/
+    return obtenerTarjetasDeLotes().some(function (tarjeta) {
+        /*Obtiene el nombre de la tarjetas*/
+        const nombreDeTarjeta = tarjeta.querySelector('.lote-title').textContent;
+        return nombreLowerCase === nombreDeTarjeta.toLowerCase();
+    });
+};
+
+/*Regresar un mensaje de error si los valores entregados no son validos*/
+function mensajeDeError(nombreLote) {
+    if (nombreLote === "") {
+        return 'Escribe un nombre valido.';
+    };
+    if(nombreYaExistente(nombreLote)) {
+        return 'Ya existe un lote con ese nombre.';
+    };
+    /*Empty string si el nombre es valido*/
+    return '';
+};
+
+/*Muestra o oculta el mensaje de error en el nombre*/
+function mostarErrorDelNombre(mensajeDeError) {
+    const error = mensajeDeError !== '';
+
+    mensajeErrorNombre.textContent = mensajeDeError;
+    mensajeErrorNombre.hidden = !error; 
+    campoNombreLote.classList.toggle('is-invalid',error);
+}
+
+/*Muestra o oculta mensaje de error en estado de lote*/
+function mostarErrorDelEstado(estadoSeleccionado) {
+    mensajeErrorDelEstado.hidden = estadoSeleccionado;
+    campoEstadoLote.classList.toggle('is-invalid',!estadoSeleccionado);
+}
+
+/*Ejecutar al pulsar el boton guardar, validamos datos y agregamos lotes*/
+function envioDeFormulario(evento) {
+    /*Preveenimos que se en envie el formulario*/
+    evento.preventDefault();
+
+    /*Obtenemos valor del input del nombre de lote y normalizamos*/
+    const nombreDelLote = normalizarNombreLote(campoNombreLote.value);
+    const estadoDelLote = campoEstadoLote.value;
+
+    /*Obtener mensajes de error*/
+    const mensajeDeErrorNombre = mensajeDeError(nombreDelLote);
+    const nombreEsValido = mensajeDeErrorNombre === "";
+    const estadoFueSeleccionado = estadoDelLote !== "";
+
+    /*Mostar mensajes de error*/
+    mostarErrorDelNombre(mensajeDeErrorNombre);
+    mostarErrorDelEstado(estadoFueSeleccionado);
+
+    if (!nombreEsValido || !estadoFueSeleccionado) {
+        return;
+    };
+
+    //TODO: guardar en el backend los lotes
+    const tarjetaNueva = crearTarjetaLote(nombreDelLote,estadoDelLote);
+    listaLotes.appendChild(tarjetaNueva);
+
+    filtroActual = 'todos';
+    actualizarVistaDeLotes();
+    controlVentanaModal.hide();
+};
 
 /*--MAIN SCRIPT--*/
 /*Actualizar botones del filtro al ejecutar script*/
 actualizarBotonesDeFiltro();
+
+ventanaModalAgregarLote.addEventListener('show.bs.modal',reiniciarFormulario);
+formularioAgregarLote.addEventListener('submit', envioDeFormulario);
 
 /*Add event listener*/
 botonesFiltros.forEach(function (boton){

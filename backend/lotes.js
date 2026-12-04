@@ -1,4 +1,3 @@
-/*TODO: Configurar el script para insertar lotes con información de la base de datos al cargar la pagina*/
 /*NOTE: El flujo de trabajo seria: 
  cargar lotes actuales en base de datos(mostar mensaje de lotes vacio en caso de no contar con inputs) > Insertar Nuevos lotes a traves de formulario en la base de datos > Cargar lotes actuales */
 

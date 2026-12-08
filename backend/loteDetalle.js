@@ -54,6 +54,9 @@ let tareasDelLote = [];
 /* Posicion de la tarea expandida */
 let indiceTareaAbierta = null; 
 
+/* Variable mutable para temporizador de aviso para agrega tarea */
+let temporizadorDeAgregarTarea; 
+
 /*--FUNCIONES--*/
 /* HORA */
 
@@ -190,6 +193,12 @@ async function guardarNuevoEstadoEnElServidor(nuevoEstado) {
     };
 };
 
+/* Clic en el boton abre o cierra el panel */
+function manejarClicEnElBotonEstado(evento) {
+    evento.stopPropagation();
+    abrirOCerrarPanelDeEstado(formCambiarEstado.hidden);
+}
+
 /* Cerra panel si se hace click afuera o si se presiona escape */
 function cerrarPanelClickAfuera(evento) {
     const panelEstaAbierto = !formCambiarEstado.hidden;
@@ -279,7 +288,7 @@ function pintarListaTareas(){
     containerListaTareas.innerHTML = htmlTareas;
 };
 
-/* Manejar eventos de tarea */
+/* Clic en un a tarea la expande o contrae */
 function manejarClicEnLaListaTareas(evento) {
     const botonDeLaTarea = evento.target.closest('.task-toggle');
 
@@ -300,6 +309,167 @@ function manejarClicEnLaListaTareas(evento) {
     document.querySelector(`.task-toggle[data-i=\"${indiceClicado}\"]`).focus();
 };
 
+/* AGREGAR TAREA */
+/*Llena los elementos con el lote en memoria(actual)*/
+function llenarSelectorDeLoteConLoteActual() {
+    const optionLoteActual = document.createElement('option');
+    
+    optionLoteActual.value = loteActual.lote_id; 
+    optionLoteActual.textContent = loteActual.nombre_lote;
+
+    campoLoteDeLaTarea.innerHTML = '';
+    campoLoteDeLaTarea.appendChild(optionLoteActual);
+};
+
+/* Actualizar contador de 0/500 palabras (instrucciones) */
+function actualizarContadorCaracteres() {
+    textoContarCaracteres.textContent = campoInstrucciones.value.length + '/500';
+};
+
+/* Quita el borde rojo de un campo cuando el usuario vuelve a editar */
+function quitaErrorCampo(evento) {
+    evento.target.classList.remove('is-invalid');
+};
+
+/* Al abrirse el modal, deja seleccionado el lote actual */
+function preseleccionarElLoteActualFormulario() {
+    campoLoteDeLaTarea.value = String(loteActual.lote_id);
+};
+
+/* Al cerrarse el formulario se quitan los error y valores */
+function limpiarFormularioTarea() {
+    formAgregarTarea.reset();
+    formAgregarTarea.querySelectorAll('.is-invalid').forEach(function (campo) {
+        campo.classList.remove('is-invalid');
+    });
+    mensajeErrorTareaForm.hidden = true;
+    actualizarContadorCaracteres();
+};
+/* Muestra menasje de tarea agregada por 3 segundos */
+function mostrarAvisoTareaAgregada() {
+    avisoTareaAgregada.textContent =  `Tarea agregada a ${loteActual.nombre_lote}`;
+    avisoTareaAgregada.hidden = false;
+
+    clearTimeout(temporizadorDeAgregarTarea);
+    temporizadorDeAgregarTarea = setTimeout(function () {
+        avisoTareaAgregada.hidden = true;
+    }, 3000);
+};
+
+/* Valida campos y agrega tarea */
+/* TODO: Mostrar usuarios registrador y buscar de acuerdo a los tipeado */
+function manejarEnvioDelFormularioDeTarea(evento) {
+    evento.preventDefault();
+
+    const camposDelFormulario = [
+        { elemento: campoTipoTarea, valor: campoTipoTarea.value},
+        { elemento: campoLoteDeLaTarea, valor: campoLoteDeLaTarea.value},
+        { elemento: campoResponsable, valor: campoResponsable.value.trim()},
+        { elemento: campoFechaDeLaTarea, valor: campoFechaDeLaTarea.value()}, 
+        { elemento: campoInstrucciones, valor: campoInstrucciones.value.trim()}
+    ];
+
+    camposDelFormulario.forEach(function (campo) {
+        const campoEstaVacio = campo.valor === '';
+        campo.elemento.classList.toggle('is-invalid', campoEstaVacio);
+    });
+    /* Retornar True si los campos que no tienen un empty string */
+    const todosLosCamposEstanCompletos = camposDelFormulario.every(function (campo) {
+        return campo.valor !== '';
+    });
+    mensajeErrorTareaForm.hidden = todosLosCamposEstanCompletos; 
+
+    /* Detener function si la variable devuelve false */
+    if (!todosLosCamposEstanCompletos) {
+        return; 
+    };
+
+    const tareaNueva = {
+        tipo: campoTipoTarea.value,
+        cuando: obtenerTextoCuandoFecha(campoFechaDeLaTarea.value),
+        estado: 'pendiente',
+        responsable: campoResponsable.value.trim(),
+        instruccion: campoInstrucciones.value.trim(),
+        fecha: campoFechaDeLaTarea.value
+    };
+    // TODO: guardar en el backend
+    tareasDelLote.push(tareaNueva);
+
+    pintarListaTareas();
+    mostrarAvisoTareaAgregada();
+    controlVentanaAgregarTarea.hide();
+};
+
+/* Eliminar Lote */ 
+async function eliminarLoteEnElServer() {
+    try {
+        const respuesta = await fetch('/lotes/' + loteActual.lote_id, { method: 'DELETE'});
+        const resultado = await respuesta.json();
+
+        if (!respuesta.ok) {
+            throw new Error(resultado.mensaje);
+        };
+    } catch(error) {
+        console.log(error);
+        return;
+    };
+
+    location.href = 'sigiaLotes.html';
+}; 
+/* ARRANQUE DE LA PAGINA */
+function registrarEventosDeLaPagina() {
+    // Eventos para documento
+    botonEstadoLote.addEventListener('click', manejarClicEnElBotonEstado);
+    document.addEventListener('click' , cerrarPanelClickAfuera);
+    document.addEventListener('keydown', cerrarPanelClickAfuera);
+    formCambiarEstado.addEventListener('change', manejarCambioEstado);
+
+    containerListaTareas.addEventListener('click',manejarClicEnLaListaTareas);
+
+    // Eventos para form de agregar tarea 
+    campoInstrucciones.addEventListener('input', actualizarContadorCaracteres);
+    formAgregarTarea.addEventListener('input', quitaErrorCampo);
+    formAgregarTarea.addEventListener('change',quitaErrorCampo);
+    formAgregarTarea.addEventListener('submit', manejarEnvioDelFormularioDeTarea);
+
+    // Eventos para agregar tarea
+    ventanaAgregarTarea.addEventListener('show.bs.modal', preseleccionarElLoteActualFormulario);
+    ventanaAgregarTarea.addEventListener('hidden.bs.modal', limpiarFormularioTarea);
+
+    botonEliminarLote.addEventListener('click', eliminarLoteEnElServer);
+};
+
+/* Carga el lote de la URL y arma la pagina */
+async function iniciarPaginaDetalle() {
+    const idLote = obtenerIdDelLoteDesdeLaURL();
+
+    if (idLote === null) {
+        mostarLoteNoDisponible('No encontramos este lote.');
+        return;
+    };
+
+    try {
+        loteActual = await pedirLoteAlServidor(idLote);
+    } catch (error) {
+        console.error(error);
+        mostarLoteNoDisponible("No se pudo cargar el lote. Intenta de nuevo más tarde.");
+        return;
+    };
+
+    if (loteActual === null) {
+        mostarLoteNoDisponible("No encontramos este lote.");
+        return;
+    };
+
+    detalleLote.hidden = false;
+    mostrarDatosDeLote();
+    pintarEstadoDelLote();
+    llenarSelectorDeLoteConLoteActual();
+    pintarListaTareas();
+    actualizarContadorCaracteres();
+    registrarEventosDeLaPagina();
+};
 
 /*--MAIN SCRIPT--*/
+iniciarPaginaDetalle();
 

@@ -392,9 +392,8 @@ async function manejarEnvioDelFormularioDeTarea(evento) {
         estado: 'pendiente',
         responsable: campoResponsable.value.trim(),
         instruccion: campoInstrucciones.value.trim(),
-        fecha: campoFechaDeLaTarea.value
+        fecha: campoFechaDeLaTarea.value,
     };
-    // TODO: guardar en el backend
     try {
         const respuesta = await fetch(`/lotes/${loteActual.lote_id}/tareas`,{
             method: 'POST',

@@ -35,6 +35,33 @@ function convertirEnIdValido(textoDelId) {
     return null;
 }
 
+/* Return an empty string if valor is not a string */
+function convertirEnTextoLimpio(valor) {
+    if (typeof valor !== "string") {
+        return "";
+    };
+    return valor.trim();
+};
+
+/* Verificar si la fecha es real con el formato aaaa-mm-dd */
+function fechaValida(textofecha) {
+    /* Una fecha de aaaa-mm-dd */
+    if (textofecha.length !== 10) {
+        return false
+    };
+
+    const fecha = new Date(textofecha + "T00:00:00Z");
+    const fechaEsNumero = !Number.isNaN(fecha.getTime());
+
+    if (!fechaEsNumero) {
+        return false;
+    };
+
+    const fechaConvertidaDeVuelta = fecha.toISOString().slice(0,10);
+
+    return fechaConvertidaDeVuelta === textofecha; 
+};
+
 /* ENDPOINT LOGEAR */
 app.post("/login", async (req,res) => {
     // Get list of email and ṕassword from the http request and verify it
@@ -353,15 +380,93 @@ app.delete("/lotes/:id", async(req,res) => {
     };
 });
 
+/* ENDPOINT PARA USUARIOS */
+app.get("/usuarios", async (req,res) => {
+    try {
+        connect_db = await mysql.createConnection(dbCredentials);
+
+        const consulta = await connect_db.execute(`SELECT usuario_id, CONCAT(nombres, \' \', apellidos) AS nombre_completo FROM usuario ORDER BY nombres,apellidos`, [idLote]);
+
+        const usuarios = consulta[0];
+        
+        res.json({usuarios});
+    } catch (error){ 
+        console.error(error);
+        res.status(500).json({ mensaje: "No se pudo cargar los usuarios."});
+    } finally {
+        if (connect_db){
+            await connect_db.end();
+        };
+    };
+});
+
+/* ENDPOINT PARA TAREAS */
 app.post('/lotes/:id/tareas', async (req,res) => {
-    const loteId = convertirEnIdValido(req.params.id);
-    const { tipo, cuando, estado, responsable, instruccion, fecha } = req.body 
+
+    /* Constantes que se utilizan para guardar la tarea */
+    const ESTADO_INICIAL_DE_TAREA = "pendiente";
+    const TIPOS_DE_TAREA_VALIDOS = ["Preparar terreno", "Sembrar", "Regar", "Fertilizar", "Podar", "Cosechar"];
+
+    if (!red.body) {
+        return res.status(400).json({ mensaje: "La petición no trae datos."});
+    };
+
+    const idLote = convertirEnIdValido(req.params.id);
 
     if (idLote === null) {
         return res.status(400).json({mensaje:"Id del lote no es válido"});
     };
+    /* Convertirmos en texto limpio si existe una variable que no sea un a string  */
+    const {tipoDeTarea, idResponsable,fechaDeLaTarea,instruccion} =  convertirEnTextoLimpio(req.body);
 
-    const estadosValidos = ['pendiente','completada', 'progreso','retrasada'];
+    const tipoEsValido = TIPOS_DE_TAREA_VALIDOS.includes(tipoDeTarea);
+    const responsableEsValido = idResponsable !== null;
+    const esFechasValida = fechaValida(fechaDeLaTarea);
+    const instruccionEsValida = instruccion !== "" && instruccion <= 500;
+
+    if (!tipoEsValido || !responsableEsValido || !esFechasValida || !instruccionEsValida) {
+        return res.status(400).json({ mensaje: "Datos de tarea inválidos."});
+    };
+    try {
+        connect_db = await mysql.createConnection(dbCredentials);
+
+        const respuestaDelUsuario = await connect_db.execute("SELECT CONCAT(nombres, \' \', apellidos) AS nombre_completo FROM usuario WHERE usuario_id = ?", [idResponsable])       
+
+        const filasDelUsuario = respuestaDelUsuario[0];
+
+        if(filasDelUsuario === 0) {
+            return res.status(400).json({mensaje: "El usuario no existe"});
+        };
+
+        const nombreDelResponsable = filasDelUsuario[0].nombre_completo;
+
+        const respuestaDelInsert = await connect_db.execute("INSERT INTO tarea(tipo_tarea, instruccion, usuario_id, fecha_tarea, estado_tarea, lote_id) VALUES (?,?,?,?,?,?)", [tipoDeTarea, instruccion,idResponsable,fechaDeLaTarea,ESTADO_INICIAL_DE_TAREA,idLote]);
+
+        const resultado = respuestaDelInsert[0];
+
+        res.status(201).json({
+            tarea_id: resultado.insertId,
+            tipo: tipoDeTarea,
+            usuario_id: idResponsable,
+            fecha: fechaDeLaTarea,
+            instruccion: instruccion,
+            estado: ESTADO_INICIAL_DE_TAREA,
+        });
+
+    } catch (error){ 
+        if (error.code === "ER_ROW_IS_REFERENCED_2") {
+            return res.status(404).json({
+                mensaje: "No se puede eliminar un lote que tiene tareas asociadas."
+            });
+        };
+
+        console.error(error);
+        res.status(500).json({ mensaje: "No se pudo eliminar el lote."});
+    } finally {
+        if (connect_db){
+            await connect_db.end();
+        };
+    };
 });
 
 (async () => {

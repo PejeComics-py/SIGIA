@@ -329,13 +329,11 @@ app.delete("/lotes/:id", async(req,res) => {
     try {
         connect_db = await mysql.createConnection(dbCredentials);
 
-        await connect_db.execute("UPDATE lote SET estado_lote = ? WHERE lote_id = ?", [nuevoEstado, idLote]); 
-
         const consulta = await connect_db.execute(`DELETE FROM lote WHERE lote_id = ?`, [idLote]);
 
         const resultado = consulta[0];
 
-        if(filas.affectedRows === 0) {
+        if(resultado.affectedRows === 0) {
             return res.status(404).json({mensaje: "No se encontró el lote."});
         };
 

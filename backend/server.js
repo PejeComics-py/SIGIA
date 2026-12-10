@@ -355,6 +355,17 @@ app.delete("/lotes/:id", async(req,res) => {
     };
 });
 
+app.post('/lotes/:id/tareas', async (req,res) => {
+    const loteId = convertirEnIdValido(req.params.id);
+    const { tipo, cuando, estado, responsable, instruccion, fecha } = req.body 
+
+    if (idLote === null) {
+        return res.status(400).json({mensaje:"Id del lote no es válido"});
+    };
+
+    const estadosValidos = ['pendiente','completada', 'progreso','retrasada'];
+});
+
 (async () => {
     await database.verificarBaseDeDatos();
     app.listen(3000, async () => {

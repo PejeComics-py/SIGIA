@@ -152,11 +152,11 @@ function pintarEstadoDelLote() {
     /* Apuntar flecha hacia arriba o hacia abajo */
     let direccionFlecha = 'right';
     if (panelEstaAbierto) {
-        direccionFlecha = 'up';
+        direccionFlecha = 'down';
     }; 
 
     botonEstadoLote.className = 'estado-btn estado-'.concat(estadoActualLote);
-    botonEstadoLote.innerHTML = informacionLote.label.concat `<i class="bi bi-chevron-${direccionFlecha} ms-1"></i>`;
+    botonEstadoLote.innerHTML = `<i class="${informacionLote.icono}"></i> ` + informacionLote.label.concat(`<i class="bi bi-chevron-${direccionFlecha} ms-1"></i>`);
     botonEstadoLote.setAttribute('aria-label','Estado del lote: '.concat(informacionLote.label));
     botonEstadoLote.setAttribute('aria-expanded',panelEstaAbierto);
 
@@ -189,8 +189,10 @@ async function guardarNuevoEstadoEnElServidor(nuevoEstado) {
         textoFechaActualización.textContent = formatearFecha(loteActual.fecha_actualizacion); 
     } catch(error) {
         console.error('No se pudo cambiar el estado del lote', error);
+        
+    } finally {
         abrirOCerrarPanelDeEstado(false);
-    };
+    }
 };
 
 /* Clic en el boton abre o cierra el panel */
@@ -217,7 +219,7 @@ function cerrarPanelClickAfuera(evento) {
 /* Guardar estado seleccionado por el usuario en el servidor */
 function manejarCambioEstado(evento) {
     const opcionElegida = evento.target;
-    if (opcionElegida !== 'estadoLote') {
+    if (opcionElegida.name !== 'estadoLote') {
         return
     };
     guardarNuevoEstadoEnElServidor(opcionElegida.value);
@@ -358,7 +360,7 @@ function mostrarAvisoTareaAgregada() {
 
 /* Valida campos y agrega tarea */
 /* TODO: Mostrar usuarios registrador y buscar de acuerdo a los tipeado */
-function manejarEnvioDelFormularioDeTarea(evento) {
+async function manejarEnvioDelFormularioDeTarea(evento) {
     evento.preventDefault();
 
     const camposDelFormulario = [
@@ -393,11 +395,28 @@ function manejarEnvioDelFormularioDeTarea(evento) {
         fecha: campoFechaDeLaTarea.value
     };
     // TODO: guardar en el backend
-    tareasDelLote.push(tareaNueva);
+    try {
+        const respuesta = await fetch(`/lotes/${loteActual.lote_id}/tareas`,{
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(tareaNueva)
+        });
 
-    pintarListaTareas();
-    mostrarAvisoTareaAgregada();
-    controlVentanaAgregarTarea.hide();
+        const resultado = await respuesta.json();
+
+        if (!respuesta.ok) {
+            throw new Error(resultado.mensaje);
+        }
+ 
+        tareasDelLote.push(tareaNueva);
+
+        pintarListaTareas();
+        mostrarAvisoTareaAgregada();
+        controlVentanaAgregarTarea.hide();
+    } catch(error) {
+        console.error(error);
+        return;
+    }; 
 };
 
 /* Eliminar Lote */ 

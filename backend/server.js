@@ -62,6 +62,17 @@ function fechaValida(textofecha) {
     return fechaConvertidaDeVuelta === textofecha; 
 };
 
+function escaparComodinesDeLike(texto) {
+    let textoEscapado = texto;
+ 
+    /* La barra invertida va primero para no duplicar las que se agregan después */
+    textoEscapado = textoEscapado.replaceAll("\\", "\\\\");
+    textoEscapado = textoEscapado.replaceAll("%", "\\%");
+    textoEscapado = textoEscapado.replaceAll("_", "\\_");
+ 
+    return textoEscapado;
+}
+
 /* ENDPOINT LOGEAR */
 app.post("/login", async (req,res) => {
     // Get list of email and ṕassword from the http request and verify it
@@ -382,10 +393,23 @@ app.delete("/lotes/:id", async(req,res) => {
 
 /* ENDPOINT PARA USUARIOS */
 app.get("/usuarios", async (req,res) => {
+    /* Devuelve maximo 8 usuarios cuyo nobmre completo contenga el texto ingresado */
+    const textoBuscado = convertirEnTextoLimpio(req.query.busqueda);
+
+    if(textoBuscado === "") {
+        return res.json([]);
+    };
+    /* Retornar res 400 si el texto ingresado es mayor de 50 caracteres */
+    if(textoBuscado.length > 50) {
+        return res.status(400).json({ mensaje: "El texto de búsqueda es demasiado largo."});
+    };
+
+    const patronDeBusqueda = "%" + escaparComodinesDeLike(textoBuscado) + "%";
+
     try {
         connect_db = await mysql.createConnection(dbCredentials);
 
-        const consulta = await connect_db.execute(`SELECT usuario_id, CONCAT(nombres, \' \', apellidos) AS nombre_completo FROM usuario ORDER BY nombres,apellidos`, [idLote]);
+        const consulta = await connect_db.execute(`SELECT usuario_id, CONCAT(nombres, \' \', apellidos) AS nombre_completo FROM usuario WHERE CONCAT(nombres, \' \', apellidos) LIKE ? ORDER BY nombres,apellidos LIMIT 8`, [patronDeBusqueda]);
 
         const usuarios = consulta[0];
         
@@ -417,7 +441,10 @@ app.post('/lotes/:id/tareas', async (req,res) => {
         return res.status(400).json({mensaje:"Id del lote no es válido"});
     };
     /* Convertirmos en texto limpio si existe una variable que no sea un a string  */
-    const {tipoDeTarea, idResponsable,fechaDeLaTarea,instruccion} =  convertirEnTextoLimpio(req.body);
+    const tipoDeTarea = convertirEnTextoLimpio(req.body.tipo);
+    const idResponsable = convertirEnIdValido(req.body.id);
+    const fechaDeLaTarea = convertirEnTextoLimpio(req.body.fecha);
+    const instruccion = convertirEnTextoLimpio(req.body.instruccion);
 
     const tipoEsValido = TIPOS_DE_TAREA_VALIDOS.includes(tipoDeTarea);
     const responsableEsValido = idResponsable !== null;
@@ -427,6 +454,7 @@ app.post('/lotes/:id/tareas', async (req,res) => {
     if (!tipoEsValido || !responsableEsValido || !esFechasValida || !instruccionEsValida) {
         return res.status(400).json({ mensaje: "Datos de tarea inválidos."});
     };
+
     try {
         connect_db = await mysql.createConnection(dbCredentials);
 
@@ -440,7 +468,7 @@ app.post('/lotes/:id/tareas', async (req,res) => {
 
         const nombreDelResponsable = filasDelUsuario[0].nombre_completo;
 
-        const respuestaDelInsert = await connect_db.execute("INSERT INTO tarea(tipo_tarea, instruccion, usuario_id, fecha_tarea, estado_tarea, lote_id) VALUES (?,?,?,?,?,?)", [tipoDeTarea, instruccion,idResponsable,fechaDeLaTarea,ESTADO_INICIAL_DE_TAREA,idLote]);
+        const respuestaDelInsert = await connect_db.execute("INSERT INTO tarea(tipo_tarea, instruccion, usuario_id, fecha_tarea, estado_tarea, lote_id) VALUES (?,?,?,?,?,?)", [tipoDeTarea, instruccion, idResponsable, fechaDeLaTarea, ESTADO_INICIAL_DE_TAREA, idLote]);
 
         const resultado = respuestaDelInsert[0];
 
@@ -448,6 +476,7 @@ app.post('/lotes/:id/tareas', async (req,res) => {
             tarea_id: resultado.insertId,
             tipo: tipoDeTarea,
             usuario_id: idResponsable,
+            responsable: nombreDelResponsable,
             fecha: fechaDeLaTarea,
             instruccion: instruccion,
             estado: ESTADO_INICIAL_DE_TAREA,

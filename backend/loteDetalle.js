@@ -42,8 +42,8 @@ const campoFechaDeLaTarea = document.getElementById('tareaFecha');
 const campoInstrucciones = document.getElementById('tareaInstr');
 const mensajeErrorTareaForm = document.getElementById('errorTarea');
 const textoContarCaracteres = document.getElementById('contadorInstr');
+const menuDeResponsable = document.getElementById('menuResponsables');
 
-/* Estado Actual pagina */
 
 /* Lote que se está mostrando*/
 let loteActual = null;
@@ -56,6 +56,27 @@ let indiceTareaAbierta = null;
 
 /* Variable mutable para temporizador de aviso para agrega tarea */
 let temporizadorDeAgregarTarea; 
+
+/* Milisegundos que se espera despues de la ultima tecla antes de buscar en el servidor para el menu desplegable */
+const MILISEGUNDOS_AL_ESCRIBIR = 250;
+/* Textos de error para el formulario de tarea */
+const TEXTO_ERROR_CAMPOS_OBLIGATORIOS = 'Completa todos los campos obligatorios.';
+const TEXTO_ERROR_RESPONSABLE_SIN_ELEGIR = 'Elige un responsable de la lista de resultados.';
+
+/* Posición del usuario resaltado con el teclado dentro del menu (-1=ninguno)*/
+let indiceUsuarioResaltado = -1;
+
+/* Responsable seleccionado */
+let responsableSeleccionado = null;
+
+/* Usuarios que devolvió la utlima busqueda */
+let usuariosEncontrados = [];
+
+/* Temporizador que esperar a que el usuario deje de escribir antes de buscar */
+let temporizadorDeBusquedaResponsable;
+
+/* Número de la ultima busqueda enviada */
+let numeroDeUltimaBusqueda = 0;
 
 /*--FUNCIONES--*/
 /* HORA */
@@ -225,6 +246,23 @@ function manejarCambioEstado(evento) {
     guardarNuevoEstadoEnElServidor(opcionElegida.value);
 };
 
+/* Eliminar Lote */ 
+async function eliminarLoteEnElServer() {
+    try {
+        const respuesta = await fetch('/lotes/' + loteActual.lote_id, { method: 'DELETE'});
+        const resultado = await respuesta.json();
+
+        if (!respuesta.ok) {
+            throw new Error(resultado.mensaje);
+        };
+    } catch(error) {
+        console.log(error);
+        return;
+    };
+
+    location.href = 'sigiaLotes.html';
+}; 
+
 /* TAREAS */
 /* Construye el html de los detalles de una tarea */
 function construirHTMLDetalleTarea(tarea,indice) {
@@ -359,7 +397,6 @@ function mostrarAvisoTareaAgregada() {
 };
 
 /* Valida campos y agrega tarea */
-/* TODO: Mostrar usuarios registrador y buscar de acuerdo a los tipeado */
 async function manejarEnvioDelFormularioDeTarea(evento) {
     evento.preventDefault();
 
@@ -418,22 +455,204 @@ async function manejarEnvioDelFormularioDeTarea(evento) {
     }; 
 };
 
-/* Eliminar Lote */ 
-async function eliminarLoteEnElServer() {
-    try {
-        const respuesta = await fetch('/lotes/' + loteActual.lote_id, { method: 'DELETE'});
-        const resultado = await respuesta.json();
 
-        if (!respuesta.ok) {
-            throw new Error(resultado.mensaje);
+
+
+/* MENU DESPLEGABLE DE RESPONSABLES */
+
+/* Oculta el menú y quita la opción resltada con el teclado*/
+function ocultarMenuResponsable() {
+    menuDeResponsable.hidden = true;
+    menuDeResponsable.innerHTML = "";
+    indiceUsuarioResaltado = -1;
+
+    campoResponsable.setAttribute("aria-expanded","false");
+    campoResponsable.removeAttribute("aria-activedescendant");
+};
+
+/* Dibuja los usuarios encontrados, si no hay ninguno muestra un aviso. */
+function pintarMenuDeResponsable(mensaje) {
+    menuDeResponsable.innerHTML = "";
+    indiceUsuarioResaltado = -1;
+
+    if(usuariosEncontrados.length === 0) {
+        const avisoSinUsuarios = document.createElement('li');
+        avisoSinUsuarios.className = 'list-group-item small text-secondary';
+        avisoSinUsuarios.textContent = mensaje;
+        menuDeResponsable.appendChild(avisoSinUsuarios);
+    } else {
+        usuariosEncontrados.forEach(function (usuario,indice) {
+            const opcionMenu = document.createElement('li');
+            opcionMenu.className = 'list-group-item list-group-item-action small';
+            opcionMenu.id = 'opcionResponsable' + indice;
+            opcionMenu.setAttribute('role', 'option');
+            opcionMenu.dataset.indice = indice;
+            opcionMenu.style.cursor = 'pointer'; 
+
+            opcionMenu.textContent = usuario.nombre_completo;
+            menuDeResponsable.appendChild(opcionMenu);
+        });
+    };
+
+    menuDeResponsable.hidden = false;
+    campoResponsable.setAttribute('aria-expanded', "true");
+};
+
+/* Resalta una opcion del menu al moverse*/
+function resaltarUsuarioDelMenu(nuevoIndice) {
+    const opcionesMenu = menuDeResponsable.querySelectorAll("[role=\'option\']");
+
+    opcionesMenu.forEach(function (opcion) {
+        opcion.classList.remove('active');
+    });
+
+    indiceUsuarioResaltado = nuevoIndice;
+
+    if(nuevoIndice < 0) {
+        campoResponsable.removeAttribute('aria-activedescendant');
+        return
+    };
+
+    const opcionResaltada = opcionesMenu[nuevoIndice];
+    opcionResaltada.classList.add('active');
+    campoResponsable.setAttribute('aria-activedescendant', opcionResaltada.id);
+
+    /* Si la opción quedo fuera de la vista, desplaza el menu hasta ella */
+    opcionResaltada.scrollIntoView({ block: 'nearest' });
+};
+
+/* Si usuario eligió a alguien del menú, se guarda y se escribe su nombre en el campo */
+
+function elegirResponsable(usuario) {
+    responsableSeleccionado = usuario;
+    campoResponsable.value = usuario.nombre_completo;
+    campoResponsable.classList.remove('is-invalid');
+    ocultarMenuResponsable();
+};
+
+/* Busca en el servidor los usuarios cuyo nombre contiene el texto escrito */
+
+async function buscarResponsableEnElServidor(textoBuscado) {
+    numeroDeUltimaBusqueda++;
+    const numeroDeEstaBusqueda = numeroDeUltimaBusqueda; 
+
+    let usuariosDeLaRespuesta = [];
+    let mensajeSiNohayUsuarios = "No se encontraron usuarios";
+
+    try {
+        const respuesta = await fetch('/usuarios?busqueda=' + encodeURIComponent(textoBuscado));
+
+        if(!respuesta.ok) {
+            throw new Error(respuesta.status);
         };
-    } catch(error) {
-        console.log(error);
+
+        usuariosDeLaRespuesta = await respuesta.json();
+    } catch (error) {
+        console.error(error);
+        mensajeSiNohayUsuarios = "No se pudo buscar usuarios. Intenta nuevamente."
+    };
+
+    /* Si el usuario sigue escribiendo, se ignora */
+    const hayUnaBusquedaNueva = numeroDeEstaBusqueda !== numeroDeUltimaBusqueda;
+
+    if (hayUnaBusquedaNueva) {
         return;
     };
 
-    location.href = 'sigiaLotes.html';
-}; 
+    usuariosEncontrados = usuariosDeLaRespuesta;
+    pintarMenuDeResponsable(mensajeSiNohayUsuarios);
+};
+
+/* Cada vez que se escribe en el campo del Responsable */
+function manejarEscrituraEnCampoResponsable() {
+    responsableSeleccionado = null;
+
+    clearTimeout(temporizadorDeBusquedaResponsable);
+
+    const textoEscrito = campoResponsable.value.trim();
+
+    if(textoEscrito === "") {
+        numeroDeUltimaBusqueda++;
+        usuariosEncontrados = [];
+        ocultarMenuResponsable();
+        return;
+    };
+
+    temporizadorDeBusquedaResponsable = setTimeout(function () {
+        buscarResponsableEnElServidor(textoEscrito)
+    }, MILISEGUNDOS_AL_ESCRIBIR);
+};
+
+/* Manejar eventos tipo teclas de responsable */
+function manejarTeclasEnCampoResponsable(evento) {
+    const menuEstaAbierto = !menuDeResponsable.hidden;
+
+    if(!menuEstaAbierto){
+        return;
+    };
+
+    const cantidadDeUsuarios = usuariosEncontrados.length;
+
+    if (evento.key === 'ArrowDown' && cantidadDeUsuarios > 0) {
+        evento.preventDefault();
+
+        let siguienteIndice = indiceUsuarioResaltado + 1;
+        if (siguienteIndice >= cantidadDeUsuarios) {
+            siguienteIndice = 0;
+        };
+        resaltarUsuarioDelMenu(siguienteIndice);
+    };
+
+    if (evento.key === 'ArrowUp' && cantidadDeUsuarios > 0) {
+        evento.preventDefault();
+
+        let  anteriorIndice = indiceUsuarioResaltado - 1;
+        if ( anteriorIndice < 0) {
+            anteriorIndice = cantidadDeUsuarios - 1;
+        };
+        resaltarUsuarioDelMenu(anteriorIndice);
+    };
+
+    if (evento.key === 'Enter') {
+        evento.preventDefault();
+
+        const hayUsuarioResaltado = indiceUsuarioResaltado >= 0;
+
+        if (hayUsuarioResaltado) {
+            elegirResponsable(usuariosEncontrados[indiceUsuarioResaltado]);
+        };
+    };
+
+    if(evento.key === 'Escape') {
+        evento.stopPropagation();
+        ocultarMenuResponsable();
+    };
+};
+
+/* Manejar clic del menu responsable */
+function manejarClicEnMenuResponsable(evento) {
+    evento.preventDefault();
+
+    const opcionClicada = evento.target.closest('[role=\"option\"]');
+
+    if (!opcionClicada) {
+        return;
+    };
+
+    const indiceClicado = Number(opcionClicada.dataset.indice);
+
+    elegirResponsable(usuariosEncontrados[indiceClicado]);
+};
+
+function limpiarBusquedaResponsable() {
+    clearTimeout(temporizadorDeBusquedaResponsable);
+    numeroDeUltimaBusqueda++;
+
+    responsableSeleccionado = null;
+    usuariosEncontrados = [];
+    ocultarMenuResponsable();
+};
+
 /* ARRANQUE DE LA PAGINA */
 function registrarEventosDeLaPagina() {
     // Eventos para documento
@@ -449,6 +668,12 @@ function registrarEventosDeLaPagina() {
     formAgregarTarea.addEventListener('input', quitaErrorCampo);
     formAgregarTarea.addEventListener('change',quitaErrorCampo);
     formAgregarTarea.addEventListener('submit', manejarEnvioDelFormularioDeTarea);
+
+    // Eventos para buscar responsable 
+    campoResponsable.addEventListener('input',manejarEscrituraEnCampoResponsable);
+    campoResponsable.addEventListener('keydown',manejarTeclasEnCampoResponsable);
+    campoResponsable.addEventListener('blur',ocultarMenuResponsable);
+    menuDeResponsable.addEventListener('mousedown',manejarClicEnMenuResponsable);
 
     // Eventos para agregar tarea
     ventanaAgregarTarea.addEventListener('show.bs.modal', preseleccionarElLoteActualFormulario);

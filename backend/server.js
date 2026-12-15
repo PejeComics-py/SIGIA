@@ -413,7 +413,7 @@ app.get("/usuarios", async (req,res) => {
 
         const usuarios = consulta[0];
         
-        res.json({usuarios});
+        res.json(usuarios);
     } catch (error){ 
         console.error(error);
         res.status(500).json({ mensaje: "No se pudo cargar los usuarios."});
@@ -431,7 +431,7 @@ app.post('/lotes/:id/tareas', async (req,res) => {
     const ESTADO_INICIAL_DE_TAREA = "pendiente";
     const TIPOS_DE_TAREA_VALIDOS = ["Preparar terreno", "Sembrar", "Regar", "Fertilizar", "Podar", "Cosechar"];
 
-    if (!red.body) {
+    if (!req.body) {
         return res.status(400).json({ mensaje: "La petición no trae datos."});
     };
 
@@ -442,14 +442,14 @@ app.post('/lotes/:id/tareas', async (req,res) => {
     };
     /* Convertirmos en texto limpio si existe una variable que no sea un a string  */
     const tipoDeTarea = convertirEnTextoLimpio(req.body.tipo);
-    const idResponsable = convertirEnIdValido(req.body.id);
+    const idResponsable = convertirEnIdValido(req.body.usuario_id);
     const fechaDeLaTarea = convertirEnTextoLimpio(req.body.fecha);
     const instruccion = convertirEnTextoLimpio(req.body.instruccion);
 
     const tipoEsValido = TIPOS_DE_TAREA_VALIDOS.includes(tipoDeTarea);
     const responsableEsValido = idResponsable !== null;
     const esFechasValida = fechaValida(fechaDeLaTarea);
-    const instruccionEsValida = instruccion !== "" && instruccion <= 500;
+    const instruccionEsValida = instruccion !== "" && instruccion.length <= 500;
 
     if (!tipoEsValido || !responsableEsValido || !esFechasValida || !instruccionEsValida) {
         return res.status(400).json({ mensaje: "Datos de tarea inválidos."});
@@ -462,7 +462,7 @@ app.post('/lotes/:id/tareas', async (req,res) => {
 
         const filasDelUsuario = respuestaDelUsuario[0];
 
-        if(filasDelUsuario === 0) {
+        if(filasDelUsuario.length === 0) {
             return res.status(400).json({mensaje: "El usuario no existe"});
         };
 
@@ -483,7 +483,7 @@ app.post('/lotes/:id/tareas', async (req,res) => {
         });
 
     } catch (error){ 
-        if (error.code === "ER_ROW_IS_REFERENCED_2") {
+        if (error.code === "ER_NO_REFERENCED_ROW_2") {
             return res.status(404).json({
                 mensaje: "No se puede eliminar un lote que tiene tareas asociadas."
             });

@@ -110,6 +110,19 @@ function obtenerFechaHoy() {
     return `${year}-${mes}-${dia}`;
 };
 
+/* Obterner fecha de ayer */
+function obtenerFechaAyer() {
+    const ayer = new Date();
+
+    ayer.setDate(ayer.getDate() -1);
+
+    const year = ayer.getFullYear();
+    const mes = String(ayer.getMonth()+1).padStart(2,'0');
+    const dia = String(ayer.getDate()).padStart(2,'0');
+
+    return `${year}-${mes}-${dia}`;
+};
+
 /*Verifica si la fecha insertada es la misma de hoy o ayer y devuelve un string*/
 /* Si no, devuelve la fecha en formato dia/mes/año */
 function obtenerTextoCuandoFecha(fecha){
@@ -117,7 +130,7 @@ function obtenerTextoCuandoFecha(fecha){
         return 'Hoy';
     };
 
-    if (fecha.getDate() - 1  === obtenerFechaHoy().getDate - 1 ) {
+    if (fecha === obtenerFechaAyer()) {
         return 'Ayer';
     };
 
@@ -322,7 +335,7 @@ function pintarListaTareas(){
     let htmlTareas = "";
 
     tareasDelLote.forEach(function (tarea,indice) {
-        htmlTareas.concat(construirHtmlDeTarea(tarea,indice));
+        htmlTareas += construirHtmlDeTarea(tarea,indice);
     });
 
     containerListaTareas.innerHTML = htmlTareas;
@@ -383,6 +396,7 @@ function limpiarFormularioTarea() {
         campo.classList.remove('is-invalid');
     });
     mensajeErrorTareaForm.hidden = true;
+    limpiarBusquedaResponsable();
     actualizarContadorCaracteres();
 };
 /* Muestra menasje de tarea agregada por 3 segundos */
@@ -396,15 +410,27 @@ function mostrarAvisoTareaAgregada() {
     }, 3000);
 };
 
+function mostrarErrorDelFormularioDeTarea(mensaje) {
+    mensajeErrorTareaForm.textContent = mensaje;
+    mensajeErrorTareaForm.hidden = false;
+}
+
 /* Valida campos y agrega tarea */
 async function manejarEnvioDelFormularioDeTarea(evento) {
     evento.preventDefault();
 
+    const seEligioUnResponsable = responsableSeleccionado !== null;
+    let valorResponsable = '';
+
+    if (seEligioUnResponsable) {
+        valorResponsable = String(responsableSeleccionado.usuario_id);
+    };
+
     const camposDelFormulario = [
         { elemento: campoTipoTarea, valor: campoTipoTarea.value},
         { elemento: campoLoteDeLaTarea, valor: campoLoteDeLaTarea.value},
-        { elemento: campoResponsable, valor: campoResponsable.value.trim()},
-        { elemento: campoFechaDeLaTarea, valor: campoFechaDeLaTarea.value()}, 
+        { elemento: campoResponsable, valor: valorResponsable},
+        { elemento: campoFechaDeLaTarea, valor: campoFechaDeLaTarea.value}, 
         { elemento: campoInstrucciones, valor: campoInstrucciones.value.trim()}
     ];
 
@@ -416,46 +442,62 @@ async function manejarEnvioDelFormularioDeTarea(evento) {
     const todosLosCamposEstanCompletos = camposDelFormulario.every(function (campo) {
         return campo.valor !== '';
     });
-    mensajeErrorTareaForm.hidden = todosLosCamposEstanCompletos; 
 
     /* Detener function si la variable devuelve false */
     if (!todosLosCamposEstanCompletos) {
+        const textoEscritoEnResponsable = campoResponsable.value.trim();
+        const escribioUnNombreSinElegirlo = textoEscritoEnResponsable !== '' && !seEligioUnResponsable; 
+
+        if(escribioUnNombreSinElegirlo) {
+            mostrarErrorDelFormularioDeTarea(TEXTO_ERROR_RESPONSABLE_SIN_ELEGIR);
+        } else {
+            mostrarErrorDelFormularioDeTarea(TEXTO_ERROR_CAMPOS_OBLIGATORIOS);
+        };
         return; 
     };
 
-    const tareaNueva = {
+    mensajeErrorTareaForm.hidden = true; 
+
+
+    const datosDeLaTarea = {
         tipo: campoTipoTarea.value,
-        cuando: obtenerTextoCuandoFecha(campoFechaDeLaTarea.value),
-        estado: 'pendiente',
-        responsable: campoResponsable.value.trim(),
-        instruccion: campoInstrucciones.value.trim(),
+        usuario_id : responsableSeleccionado.usuario_id, 
         fecha: campoFechaDeLaTarea.value,
+        instruccion: campoInstrucciones.value.trim(),
     };
+
+    /* Mostramos error si el servidor responde */
+    let mensajeDeError = 'No se pudo conectar con el servidor'; 
+
     try {
         const respuesta = await fetch(`/lotes/${loteActual.lote_id}/tareas`,{
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(tareaNueva)
+            body: JSON.stringify(datosDeLaTarea)
         });
 
         const resultado = await respuesta.json();
 
         if (!respuesta.ok) {
+            mensajeDeError = resultado.mensaje;
             throw new Error(resultado.mensaje);
         }
- 
-        tareasDelLote.push(tareaNueva);
+        const tareaGuardada = resultado;
+
+        tareaGuardada.cuando = obtenerTextoCuandoFecha(tareaGuardada.fecha);
+        tareasDelLote.push(tareaGuardada);
 
         pintarListaTareas();
         mostrarAvisoTareaAgregada();
         controlVentanaAgregarTarea.hide();
     } catch(error) {
         console.error(error);
+        mostrarErrorDelFormularioDeTarea(mensajeDeError);
         return;
     }; 
 };
 
-
+//TODO: GET TAREAS FROM BACKEND
 
 
 /* MENU DESPLEGABLE DE RESPONSABLES */

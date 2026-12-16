@@ -291,7 +291,7 @@ function construirHTMLDetalleTarea(tarea,indice) {
             </dl>
             <div class=\"task-actions d-flex justify-content-center gap-2\">
                 <button type=\"button\" class=\"btn-sigia-outline\" data-accion=\"editar\" data-i=\"${indice}\"><i class=\"bi bi-pencil-square me-1\"></i>Editar</button>
-                <button type=\"button\" class=\"btn-sigia-danger\" data-accion=\"elimnar\" data-i=\"${indice}\"><i class=\"bi bi-trash me-1\"></i>Eliminar</button>
+                <button type=\"button\" class=\"btn-sigia-danger\" data-accion=\"eliminar\" data-i=\"${indice}\"><i class=\"bi bi-trash me-1\"></i>Eliminar</button>
             </div>
         </div>
     `; 
@@ -325,6 +325,30 @@ function construirHtmlDeTarea(tarea,indice) {
     `;
 };
 
+/* Pide al servidor las tareas ya guardaradas para el lote */
+async function cargarTareasDelLoteDesdeServidor() {
+    try {
+        const respuesta = await fetch(`/lotes/${loteActual.lote_id}/tareas`);
+
+        if (!respuesta.ok) {
+            throw new Error(respuesta.mensaje);
+        };
+        const tareas = await respuesta.json();
+
+        tareas.forEach(function (tarea) {
+            tarea.cuando = obtenerTextoCuandoFecha(tarea.fecha);
+        });
+
+        tareasDelLote = tareas;
+        /* Retornarmos true para que la funcion iniciar paginaDetalle sepa si se debe dibujar la lista o mostrar un mensaje de error */
+        return true;
+    } catch (error) {
+        console.error(error)
+        containerListaTareas.innerHTML = "<p class=\"text-center text-secondary small\">No se pudieron cargar las tareas. Intenta recargar la pagina.</p>";
+        return false;
+    };
+};
+
 /* Dibujar todas las tareas o un mensaje si no hay ninguna*/
 function pintarListaTareas(){
     if (tareasDelLote.length === 0) {
@@ -341,8 +365,40 @@ function pintarListaTareas(){
     containerListaTareas.innerHTML = htmlTareas;
 };
 
+async function eliminarTareaEnElServer(tareaId, indice) {
+    const seConfirma = window.confirm('¿Eliminar esta tarea? Esta acción no se puede deshacer');
+
+    if(!seConfirma) {
+        return;
+    };
+
+    try {
+        const respuesta = await fetch('/tareas/' + tareaId, { method: 'DELETE'});
+        const resultado = await respuesta.json();
+
+        if(!respuesta.ok) {
+            throw new Error(resultado.mensaje);
+        };
+    } catch (error) {
+        console.error(error);
+        return;
+    };
+    tareasDelLote.splice(indice,1);
+    indiceTareaAbierta = null;
+    pintarListaTareas();
+};
+
 /* Clic en un a tarea la expande o contrae */
 function manejarClicEnLaListaTareas(evento) {
+    const botonEliminar = evento.target.closest('[data-accion="eliminar"]');
+
+    if (botonEliminar) {
+        const indiceDeLaTarea = Number(botonEliminar.dataset.i);
+        const tareaId = tareasDelLote[indiceDeLaTarea].tarea_id;
+        eliminarTareaEnElServer(tareaId,indiceDeLaTarea);
+        return;
+    };
+
     const botonDeLaTarea = evento.target.closest('.task-toggle');
 
     /* Se detiene si no se activa el evento en algunos de los elementos con clase .task-toggle*/
@@ -750,7 +806,10 @@ async function iniciarPaginaDetalle() {
     mostrarDatosDeLote();
     pintarEstadoDelLote();
     llenarSelectorDeLoteConLoteActual();
-    pintarListaTareas();
+    const lasTareasSeCargaronBien = await cargarTareasDelLoteDesdeServidor();
+    if(lasTareasSeCargaronBien) {
+        pintarListaTareas();
+    };
     actualizarContadorCaracteres();
     registrarEventosDeLaPagina();
 };

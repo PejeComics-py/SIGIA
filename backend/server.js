@@ -7,6 +7,7 @@ const nodemailer = require("nodemailer");
 const crypto = require('crypto')
 const database = require('./database.js');
 const path = require("path");
+const { log } = require("console");
 
 const app = express();
 app.use(express.json()); // Allow retrieval of JSON forms 
@@ -491,6 +492,68 @@ app.post('/lotes/:id/tareas', async (req,res) => {
 
         console.error(error);
         res.status(500).json({ mensaje: "No se pudo eliminar el lote."});
+    } finally {
+        if (connect_db){
+            await connect_db.end();
+        };
+    };
+});
+
+app.get("/lotes/:id/tareas", async (req,res) => {
+    const idLote = convertirEnIdValido(req.params.id);
+
+    if (idLote === null) {
+        return res.status(400).json({ mensaje: "El id del lote no es valido."})
+    };
+
+    try {
+        connect_db = await mysql.createConnection(dbCredentials);
+
+        const respuestaDeLaBaseDeDatos = await connect_db.execute(`
+            SELECT t.tarea_id, 
+            t.tipo_tarea AS tipo, 
+            t.instruccion,
+            DATE_FORMAT(t.fecha_tarea, \'%Y-%m-%d\') AS fecha,
+            t.estado_tarea AS estado,
+            t.usuario_id,
+            CONCAT(u.nombres, \' \', u.apellidos) AS responsable
+            FROM tarea t LEFT JOIN usuario u ON u.usuario_id = t.usuario_id WHERE t.lote_id = ? ORDER BY t.fecha_tarea, t.tarea_id`, [idLote]);
+
+        const tareas = respuestaDeLaBaseDeDatos[0];
+
+        res.json(tareas);
+    } catch (error){
+        console.log(error)
+        res.status(500).json({ mensaje: "No se pudieron cargar las tareas."})
+    } finally {
+        if (connect_db){
+            await connect_db.end();
+        };
+    };
+});
+
+app.delete("/tareas/:id", async (req,res) => {
+    const idTarea = convertirEnIdValido(req.params.id);
+
+    if (idTarea === null) {
+        return res.status(400).json({ mensaje: "Id de tarea no es valido."});
+    };
+
+    try {
+        connect_db = await mysql.createConnection(dbCredentials);
+
+        const consulta = await connect_db.execute("DELETE FROM tarea WHERE tarea_id = ?", [idTarea]);
+
+        const resultado = consulta[0];
+
+        if(resultado.affectedRows === 0) {
+            return res.status(404).json({ mensaje: "No se encontró la tarea."});
+        };
+
+        res.json({ mensaje: "Tarea eliminada."});
+    } catch (error){
+        console.error(error);
+        res.status(500).json({ mensaje: "No se pudo eliminar la tarea."});
     } finally {
         if (connect_db){
             await connect_db.end();

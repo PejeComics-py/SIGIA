@@ -63,6 +63,36 @@ function fechaValida(textofecha) {
     return fechaConvertidaDeVuelta === textofecha; 
 };
 
+/* Una horade un <input type="time> siempre lelga como HH:MM"*/
+function horaValida(textoHora) {
+    if (textoHora.length !== 5) {
+        return false;
+    };
+ 
+    const partes = textoHora.split(':');
+ 
+    if (partes.length !== 2 || partes[0].length !== 2 || partes[1].length !== 2) {
+        return false;
+    };
+ 
+    const horas = Number(partes[0]);
+    const minutos = Number(partes[1]);
+ 
+    if (!Number.isInteger(horas) || !Number.isInteger(minutos)) {
+        return false;
+    };
+ 
+    if (horas < 0 || horas > 23) {
+        return false;
+    };
+ 
+    if (minutos < 0 || minutos > 59) {
+        return false;
+    };
+ 
+    return true;
+};
+
 function escaparComodinesDeLike(texto) {
     let textoEscapado = texto;
  
@@ -427,17 +457,16 @@ app.get("/usuarios", async (req,res) => {
 
 /* ENDPOINT PARA TAREAS */
 app.post('/lotes/:id/tareas', async (req,res) => {
-
     /* Constantes que se utilizan para guardar la tarea */
     const ESTADO_INICIAL_DE_TAREA = "pendiente";
     const TIPOS_DE_TAREA_VALIDOS = ["Preparar terreno", "Sembrar", "Regar", "Fertilizar", "Podar", "Cosechar"];
-
+ 
     if (!req.body) {
         return res.status(400).json({ mensaje: "La petición no trae datos."});
     };
-
+ 
     const idLote = convertirEnIdValido(req.params.id);
-
+ 
     if (idLote === null) {
         return res.status(400).json({mensaje:"Id del lote no es válido"});
     };
@@ -445,58 +474,64 @@ app.post('/lotes/:id/tareas', async (req,res) => {
     const tipoDeTarea = convertirEnTextoLimpio(req.body.tipo);
     const idResponsable = convertirEnIdValido(req.body.usuario_id);
     const fechaDeLaTarea = convertirEnTextoLimpio(req.body.fecha);
+    const horaDeLaTarea = convertirEnTextoLimpio(req.body.hora);
     const instruccion = convertirEnTextoLimpio(req.body.instruccion);
-
+ 
     const tipoEsValido = TIPOS_DE_TAREA_VALIDOS.includes(tipoDeTarea);
     const responsableEsValido = idResponsable !== null;
     const esFechasValida = fechaValida(fechaDeLaTarea);
+    const esHoraValida = horaValida(horaDeLaTarea);
     const instruccionEsValida = instruccion !== "" && instruccion.length <= 500;
-
-    if (!tipoEsValido || !responsableEsValido || !esFechasValida || !instruccionEsValida) {
+ 
+    if (!tipoEsValido || !responsableEsValido || !esFechasValida || !esHoraValida || !instruccionEsValida) {
         return res.status(400).json({ mensaje: "Datos de tarea inválidos."});
     };
-
+ 
+    /* La columna fecha_tarea ahora es DATETIME: se guarda la fecha y la hora juntas,
+     * como "2026-12-15 09:30:00" */
+    const fechaYHoraDeLaTarea = fechaDeLaTarea + ' ' + horaDeLaTarea + ':00';
+ 
     try {
         connect_db = await mysql.createConnection(dbCredentials);
-
-        const respuestaDelUsuario = await connect_db.execute("SELECT CONCAT(nombres, \' \', apellidos) AS nombre_completo FROM usuario WHERE usuario_id = ?", [idResponsable])       
-
+ 
+        const respuestaDelUsuario = await connect_db.execute("SELECT CONCAT(nombres, ' ', apellidos) AS nombre_completo FROM usuario WHERE usuario_id = ?", [idResponsable])
+ 
         const filasDelUsuario = respuestaDelUsuario[0];
-
+ 
         if(filasDelUsuario.length === 0) {
             return res.status(400).json({mensaje: "El usuario no existe"});
         };
-
+ 
         const nombreDelResponsable = filasDelUsuario[0].nombre_completo;
-
-        const respuestaDelInsert = await connect_db.execute("INSERT INTO tarea(tipo_tarea, instruccion, usuario_id, fecha_tarea, estado_tarea, lote_id) VALUES (?,?,?,?,?,?)", [tipoDeTarea, instruccion, idResponsable, fechaDeLaTarea, ESTADO_INICIAL_DE_TAREA, idLote]);
-
+ 
+        const respuestaDelInsert = await connect_db.execute("INSERT INTO tarea(tipo_tarea, instruccion, usuario_id, fecha_tarea, estado_tarea, lote_id) VALUES (?,?,?,?,?,?)", [tipoDeTarea, instruccion, idResponsable, fechaYHoraDeLaTarea, ESTADO_INICIAL_DE_TAREA, idLote]);
+ 
         const resultado = respuestaDelInsert[0];
-
+ 
         res.status(201).json({
             tarea_id: resultado.insertId,
             tipo: tipoDeTarea,
             usuario_id: idResponsable,
             responsable: nombreDelResponsable,
             fecha: fechaDeLaTarea,
+            hora: horaDeLaTarea,
             instruccion: instruccion,
             estado: ESTADO_INICIAL_DE_TAREA,
         });
-
-    } catch (error){ 
+ 
+    } catch (error){
         if (error.code === "ER_NO_REFERENCED_ROW_2") {
-            return res.status(404).json({
-                mensaje: "No se puede eliminar un lote que tiene tareas asociadas."
-            });
+            return res.status(404).json({ mensaje: "No se encontró el lote." });
         };
-
+ 
         console.error(error);
-        res.status(500).json({ mensaje: "No se pudo eliminar el lote."});
+        res.status(500).json({ mensaje: "No se pudo guardar la tarea."});
     } finally {
-        if (connect_db){
+        if (connect_db) {
             await connect_db.end();
         };
     };
+
 });
 
 app.get("/lotes/:id/tareas", async (req,res) => {
@@ -514,6 +549,7 @@ app.get("/lotes/:id/tareas", async (req,res) => {
             t.tipo_tarea AS tipo, 
             t.instruccion,
             DATE_FORMAT(t.fecha_tarea, \'%Y-%m-%d\') AS fecha,
+            DATE_FORMAT(t.fecha_tarea, \'%H:%i\') AS hora,
             t.estado_tarea AS estado,
             t.usuario_id,
             CONCAT(u.nombres, \' \', u.apellidos) AS responsable

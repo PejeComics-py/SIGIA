@@ -106,7 +106,20 @@
             </div>
         </div>
     </div>
-
+    <!-- Modal: confirmar eliminación de una tarea -->
+    <div class="modal fade" id="modalEliminarTarea" tabindex="-1" aria-labelledby="tituloEliminarTarea" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered px-4">
+            <div class="modal-content border-0 rounded-4 shadow-lg text-center p-4">
+                <i class="bi bi-exclamation-triangle fs-1" style="color: var(--sigia-red);"></i>
+                <h2 id="tituloEliminarTarea" class="fs-5 fw-bold text-sigia-blue mt-2">¿Eliminar <span id="tipoTareaEliminar"></span>?</h2>
+                <p class="small text-secondary mb-4">Esta acción no se puede deshacer.</p>
+                <div class="d-flex justify-content-center gap-2">
+                    <button type="button" class="btn-sigia-outline" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" id="btnConfirmarEliminarTarea" class="btn-sigia-danger">Sí, eliminar</button>
+                </div>
+            </div>
+        </div>
+    </div>
     <!-- Modal: confirmar eliminación del lote -->
     <div class="modal fade" id="modalEliminarLote" tabindex="-1" aria-labelledby="tituloEliminarLote" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered px-4">
@@ -152,6 +165,9 @@
 
                         <label for="tareaFecha" class="mb-1">Fecha asignada *</label>
                         <input id="tareaFecha" type="date" class="form-control mb-2" required>
+
+                        <label for="tareaHora" class="mb-1">Hora asignada</label>
+                        <input id="tareaHora" type="time" class="form-control mb-2" required>
 
                         <label for="tareaInstr" class="mb-1">Instrucción *</label>
                         <textarea id="tareaInstr" class="form-control" rows="5" maxlength="500" placeholder="Ej. Aplicar fertilizante a lote B" required></textarea>

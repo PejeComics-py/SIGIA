@@ -120,7 +120,7 @@ async function verificarBaseDeDatos() {
                     tarea_id INT NOT NULL AUTO_INCREMENT,
                     tipo_tarea VARCHAR(50) NOT NULL,
                     instruccion VARCHAR(500) NOT NULL,
-                    fecha_tarea DATE NOT NULL DEFAULT(CURRENT_DATE),
+                    fecha_tarea DATE NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     estado_tarea VARCHAR(20) NOT NULL DEFAULT 'pendiente',
                     usuario_id INT DEFAULT NULL,
                     lote_id INT DEFAULT NULL,

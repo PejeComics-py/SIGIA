@@ -30,6 +30,10 @@ const avisoTareaAgregada = document.getElementById('avisoTarea');
 /* Ventana de eliminar lote */
 const textoNombreEliminar = document.getElementById('nombreEliminar');
 const botonEliminarLote = document.getElementById('btnConfirmarEliminar');
+const modalEliminarTareaEl = document.getElementById('modalEliminarTarea');
+const controlModalEliminarTarea = bootstrap.Modal.getOrCreateInstance(modalEliminarTareaEl);
+const textoTipoTareaEliminar = document.getElementById('tipoTareaEliminar');
+const botonEliminarTarea = document.getElementById('btnConfirmarEliminarTarea');
 
 /* Formulario para agregar tarea */ 
 const ventanaAgregarTarea = document.getElementById('modalAgregarTarea');
@@ -43,7 +47,7 @@ const campoInstrucciones = document.getElementById('tareaInstr');
 const mensajeErrorTareaForm = document.getElementById('errorTarea');
 const textoContarCaracteres = document.getElementById('contadorInstr');
 const menuDeResponsable = document.getElementById('menuResponsables');
-
+const campoHoraDeLaTarea = document.getElementById('tareaHora');
 
 /* Lote que se está mostrando*/
 let loteActual = null;
@@ -53,6 +57,8 @@ let tareasDelLote = [];
 
 /* Posicion de la tarea expandida */
 let indiceTareaAbierta = null; 
+let indiceTareaAEliminar = null;
+let idTareaAEliminar = null;
 
 /* Variable mutable para temporizador de aviso para agrega tarea */
 let temporizadorDeAgregarTarea; 
@@ -88,6 +94,33 @@ function formatearFecha(fecha) {
         month: '2-digit',
         year: 'numeric'
     });
+};
+
+/* Recordems que el formato que traemos es HH:MM */
+function formatearHora(hora) {
+    const partes = hora.split(':');
+    let horas = Number(partes[1]);
+    const minutos = partes[0];
+
+    let periodo;
+
+    if (horas >= 12) {
+        periodo = 'p.m';
+    } else {
+        periodo = 'a.m';
+    }
+
+    horas = horas % 12; 
+
+    if (horas === 0) {
+        horas = 12;
+    }
+
+    const horasConCero = String(horas).padStart(2,'0');
+
+    return `${horasConCero}:${minutos} ${periodo}`;
+
+
 };
 
 function escaparHtml(texto) {
@@ -291,7 +324,7 @@ function construirHTMLDetalleTarea(tarea,indice) {
             </dl>
             <div class=\"task-actions d-flex justify-content-center gap-2\">
                 <button type=\"button\" class=\"btn-sigia-outline\" data-accion=\"editar\" data-i=\"${indice}\"><i class=\"bi bi-pencil-square me-1\"></i>Editar</button>
-                <button type=\"button\" class=\"btn-sigia-danger\" data-accion=\"eliminar\" data-i=\"${indice}\"><i class=\"bi bi-trash me-1\"></i>Eliminar</button>
+                <button type=\"button\" class=\"btn-sigia-danger\" data-accion=\"eliminar\" data-i=\"${indice}\" data-bs-toggle=\"modal\" data-bs-target=\"#modalEliminarTarea\"><i class=\"bi bi-trash me-1\"></i>Eliminar</button>
             </div>
         </div>
     `; 
@@ -315,7 +348,7 @@ function construirHtmlDeTarea(tarea,indice) {
             <button type=\"button\" class=\"task-toggle\" data-i=\"${indice}\" aria-expanded=\"${estaAbierta}\" aria-controls=\"detalleTarea${indice}\">
                 <span>
                     <span class=\"d-block fw-bold\">${escaparHtml(tarea.tipo)}</span>
-                    <span class=\"d-block small fw-semibold my-1\">${escaparHtml(tarea.cuando)}</span>
+                    <span class=\"d-block small fw-semibold my-1\">${escaparHtml(tarea.cuando)} · ${escaparHtml(formatearHora(tarea.hora))}</span>
                     <span class=\"task-badge badge-${tarea.estado}\">• ${ESTADO_TAREA[tarea.estado]}</span>
                 </span>
                 <i class=\"bi bi-chevron-${direccionFlecha}\" fs-5></i>
@@ -365,15 +398,9 @@ function pintarListaTareas(){
     containerListaTareas.innerHTML = htmlTareas;
 };
 
-async function eliminarTareaEnElServer(tareaId, indice) {
-    const seConfirma = window.confirm('¿Eliminar esta tarea? Esta acción no se puede deshacer');
-
-    if(!seConfirma) {
-        return;
-    };
-
+async function eliminarTareaEnElServer() {
     try {
-        const respuesta = await fetch('/tareas/' + tareaId, { method: 'DELETE'});
+        const respuesta = await fetch('/tareas/' + idTareaAEliminar, { method: 'DELETE'});
         const resultado = await respuesta.json();
 
         if(!respuesta.ok) {
@@ -383,9 +410,10 @@ async function eliminarTareaEnElServer(tareaId, indice) {
         console.error(error);
         return;
     };
-    tareasDelLote.splice(indice,1);
+    tareasDelLote.splice(indiceTareaAEliminar,1);
     indiceTareaAbierta = null;
     pintarListaTareas();
+    controlModalEliminarTarea.hide();
 };
 
 /* Clic en un a tarea la expande o contrae */
@@ -393,9 +421,12 @@ function manejarClicEnLaListaTareas(evento) {
     const botonEliminar = evento.target.closest('[data-accion="eliminar"]');
 
     if (botonEliminar) {
-        const indiceDeLaTarea = Number(botonEliminar.dataset.i);
-        const tareaId = tareasDelLote[indiceDeLaTarea].tarea_id;
-        eliminarTareaEnElServer(tareaId,indiceDeLaTarea);
+         const indiceDeLaTarea = Number(botonEliminar.dataset.i);
+        const tarea = tareasDelLote[indiceDeLaTarea];
+
+        indiceTareaAEliminar = indiceDeLaTarea;
+        idTareaAEliminar = tarea.tarea_id;
+        textoTipoTareaEliminar.textContent = tarea.tipo;
         return;
     };
 
@@ -487,6 +518,7 @@ async function manejarEnvioDelFormularioDeTarea(evento) {
         { elemento: campoLoteDeLaTarea, valor: campoLoteDeLaTarea.value},
         { elemento: campoResponsable, valor: valorResponsable},
         { elemento: campoFechaDeLaTarea, valor: campoFechaDeLaTarea.value}, 
+        { elemento: campoHoraDeLaTarea, valor: campoHoraDeLaTarea.value},
         { elemento: campoInstrucciones, valor: campoInstrucciones.value.trim()}
     ];
 
@@ -519,6 +551,7 @@ async function manejarEnvioDelFormularioDeTarea(evento) {
         tipo: campoTipoTarea.value,
         usuario_id : responsableSeleccionado.usuario_id, 
         fecha: campoFechaDeLaTarea.value,
+        hora: campoHoraDeLaTarea.value,
         instruccion: campoInstrucciones.value.trim(),
     };
 
@@ -553,11 +586,8 @@ async function manejarEnvioDelFormularioDeTarea(evento) {
     }; 
 };
 
-//TODO: GET TAREAS FROM BACKEND
-
 
 /* MENU DESPLEGABLE DE RESPONSABLES */
-
 /* Oculta el menú y quita la opción resltada con el teclado*/
 function ocultarMenuResponsable() {
     menuDeResponsable.hidden = true;
@@ -778,6 +808,7 @@ function registrarEventosDeLaPagina() {
     ventanaAgregarTarea.addEventListener('hidden.bs.modal', limpiarFormularioTarea);
 
     botonEliminarLote.addEventListener('click', eliminarLoteEnElServer);
+    botonEliminarTarea.addEventListener('click', eliminarTareaEnElServer);
 };
 
 /* Carga el lote de la URL y arma la pagina */

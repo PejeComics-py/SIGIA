@@ -134,6 +134,46 @@
             </div>
         </div>
     </div>
+    <!-- Modal: Editar tarea -->
+    <div class="modal fade" id="modalEditarTarea" tabindex="-1" aria-labelledby="tituloEditarTarea" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered px-3">
+            <div class="modal-content border-0 rounded-4 shadow-lg">
+                <div class="modal-body p-4">
+                    <h2 id="tituloEditarTarea" class="text-sigia-blue fw-bolder text-center mb-3">Editar tarea</h2>
+                    <form id="formEditarTarea" class="form-sigia border rounded-3 p-3" style="border-color: rgba(22, 85, 140, 0.5) !important;" novalidate>
+                        <label for="editarTipo" class="mb-1">Tipo de tarea *</label>
+                        <select id="editarTipo" class="form-select mb-2" required>
+                            <option value="" selected disabled>Selecciona tipo de tarea</option>
+                            <option>Preparar terreno</option>
+                            <option>Sembrar</option>
+                            <option>Regar</option>
+                            <option>Fertilizar</option>
+                            <option>Podar</option>
+                            <option>Cosechar</option>
+                        </select>
+
+                        <label for="editarResp" class="mb-1">Usuario responsable *</label>
+                        <div class="position-relative mb-2">
+                            <input id="editarResp" type="text" class="form-control pe-5" placeholder="Busque usuario responsable" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="menuEditarResponsables" aria-autocomplete="list" required>
+                            <i class="bi bi-search position-absolute top-50 end-0 translate-middle-y me-3 text-sigia-blue"></i>
+                            <ul id="menuEditarResponsables" class="list-group position-absolute w-100 shadow-sm mt-1 z-3 text-start" role="listbox" hidden></ul>
+                        </div>
+
+                        <label for="editarInstr" class="mb-1">Instrucción *</label>
+                        <textarea id="editarInstr" class="form-control" rows="5" maxlength="500" placeholder="Ej. Aplicar fertilizante a lote B" required></textarea>
+                        <div id="contadorEditarInstr" class="text-end small fw-bold text-sigia-blue mb-2">0/500</div>
+
+                        <div id="errorEditarTarea" class="text-danger small text-center mb-2" hidden>Completa todos los campos obligatorios.</div>
+
+                        <div class="text-center">
+                            <button type="submit" class="btn-sigia-solid">Guardar cambios</button><br>
+                            <a href="#" class="small fw-bold text-sigia-blue mt-1 d-inline-block" data-bs-dismiss="modal">Cancelar</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- Modal: Agregar tarea -->
     <div class="modal fade" id="modalAgregarTarea" tabindex="-1" aria-labelledby="tituloAgregarTarea" aria-hidden="true">

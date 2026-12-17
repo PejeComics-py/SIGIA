@@ -35,6 +35,17 @@ const controlModalEliminarTarea = bootstrap.Modal.getOrCreateInstance(modalElimi
 const textoTipoTareaEliminar = document.getElementById('tipoTareaEliminar');
 const botonEliminarTarea = document.getElementById('btnConfirmarEliminarTarea');
 
+/* Ventana de editar tarea */
+const ventanaEditarTarea = document.getElementById('modalEditarTarea');
+const controlVentanaEditarTarea = bootstrap.Modal.getOrCreateInstance(ventanaEditarTarea);
+const formEditarTarea = document.getElementById('formEditarTarea');
+const campoEditarTipo = document.getElementById('editarTipo');
+const campoEditarResp = document.getElementById('editarResp');
+const campoEditarInstr = document.getElementById('editarInstr');
+const contadorEditarInstr = document.getElementById('contadorEditarInstr');
+const errorEditarTareaForm = document.getElementById('errorEditarTarea');
+const menuDeResponsableEditar = document.getElementById('menuEditarResponsables');
+ 
 /* Formulario para agregar tarea */ 
 const ventanaAgregarTarea = document.getElementById('modalAgregarTarea');
 const controlVentanaAgregarTarea = bootstrap.Modal.getOrCreateInstance(ventanaAgregarTarea);
@@ -49,6 +60,8 @@ const textoContarCaracteres = document.getElementById('contadorInstr');
 const menuDeResponsable = document.getElementById('menuResponsables');
 const campoHoraDeLaTarea = document.getElementById('tareaHora');
 
+
+
 /* Lote que se está mostrando*/
 let loteActual = null;
 
@@ -59,6 +72,15 @@ let tareasDelLote = [];
 let indiceTareaAbierta = null; 
 let indiceTareaAEliminar = null;
 let idTareaAEliminar = null;
+
+/* Variables para modal de editar tarea */
+let indiceTareaEditando = null;
+let idTareaEditando = null;
+let indiceUsuarioResaltadoEditar = -1;
+let responsableSeleccionadoEditar = null;
+let usuariosEncontradosEditar = [];
+let temporizadorDeBusquedaResponsableEditar;
+let numeroDeUltimaBusquedaEditar = 0;
 
 /* Variable mutable para temporizador de aviso para agrega tarea */
 let temporizadorDeAgregarTarea; 
@@ -323,7 +345,7 @@ function construirHTMLDetalleTarea(tarea,indice) {
                 <dd>${escaparHtml(tarea.responsable) || 'Sin asignar'}</dd>
             </dl>
             <div class=\"task-actions d-flex justify-content-center gap-2\">
-                <button type=\"button\" class=\"btn-sigia-outline\" data-accion=\"editar\" data-i=\"${indice}\"><i class=\"bi bi-pencil-square me-1\"></i>Editar</button>
+                <button type="button" class="btn-sigia-outline" data-accion="editar" data-i="${indice}" data-bs-toggle="modal" data-bs-target="#modalEditarTarea"><i class="bi bi-pencil-square me-1"></i>Editar</button>
                 <button type=\"button\" class=\"btn-sigia-danger\" data-accion=\"eliminar\" data-i=\"${indice}\" data-bs-toggle=\"modal\" data-bs-target=\"#modalEliminarTarea\"><i class=\"bi bi-trash me-1\"></i>Eliminar</button>
             </div>
         </div>
@@ -418,6 +440,27 @@ async function eliminarTareaEnElServer() {
 
 /* Clic en un a tarea la expande o contrae */
 function manejarClicEnLaListaTareas(evento) {
+    const botonEditar = evento.target.closest('[data-accion="editar"]');
+ 
+    if (botonEditar) {
+        const indiceDeLaTarea = Number(botonEditar.dataset.i);
+        const tarea = tareasDelLote[indiceDeLaTarea];
+ 
+        indiceTareaEditando = indiceDeLaTarea;
+        idTareaEditando = tarea.tarea_id;
+ 
+        /* Se precargan los tres campos con los valores actuales de la tarea */
+        campoEditarTipo.value = tarea.tipo;
+        campoEditarResp.value = tarea.responsable;
+        campoEditarInstr.value = tarea.instruccion;
+        actualizarContadorCaracteresEditar();
+ 
+        /* Se marca como "ya elegido", porque ya es un responsable válido:
+        * no hace falta que el usuario lo vuelva a buscar si no quiere cambiarlo */
+        responsableSeleccionadoEditar = { usuario_id: tarea.usuario_id, nombre_completo: tarea.responsable };
+        return;
+    };
+
     const botonEliminar = evento.target.closest('[data-accion="eliminar"]');
 
     if (botonEliminar) {
@@ -781,6 +824,280 @@ function limpiarBusquedaResponsable() {
     ocultarMenuResponsable();
 };
 
+/* ---------- BUSCADOR DE RESPONSABLE (modal de Editar tarea) ---------- */
+function ocultarMenuResponsableEditar() {
+    menuDeResponsableEditar.hidden = true;
+    menuDeResponsableEditar.innerHTML = "";
+    indiceUsuarioResaltadoEditar = -1;
+ 
+    campoEditarResp.setAttribute("aria-expanded", "false");
+    campoEditarResp.removeAttribute("aria-activedescendant");
+};
+ 
+function pintarMenuDeResponsableEditar(mensaje) {
+    menuDeResponsableEditar.innerHTML = "";
+    indiceUsuarioResaltadoEditar = -1;
+ 
+    if (usuariosEncontradosEditar.length === 0) {
+        const avisoSinUsuarios = document.createElement('li');
+        avisoSinUsuarios.className = 'list-group-item small text-secondary';
+        avisoSinUsuarios.textContent = mensaje;
+        menuDeResponsableEditar.appendChild(avisoSinUsuarios);
+    } else {
+        usuariosEncontradosEditar.forEach(function (usuario, indice) {
+            const opcionMenu = document.createElement('li');
+            opcionMenu.className = 'list-group-item list-group-item-action small';
+            opcionMenu.id = 'opcionResponsableEditar' + indice;
+            opcionMenu.setAttribute('role', 'option');
+            opcionMenu.dataset.indice = indice;
+            opcionMenu.style.cursor = 'pointer';
+ 
+            opcionMenu.textContent = usuario.nombre_completo;
+            menuDeResponsableEditar.appendChild(opcionMenu);
+        });
+    };
+ 
+    menuDeResponsableEditar.hidden = false;
+    campoEditarResp.setAttribute('aria-expanded', "true");
+};
+ 
+function resaltarUsuarioDelMenuEditar(nuevoIndice) {
+    const opcionesMenu = menuDeResponsableEditar.querySelectorAll("[role='option']");
+ 
+    opcionesMenu.forEach(function (opcion) {
+        opcion.classList.remove('active');
+    });
+ 
+    indiceUsuarioResaltadoEditar = nuevoIndice;
+ 
+    if (nuevoIndice < 0) {
+        campoEditarResp.removeAttribute('aria-activedescendant');
+        return;
+    };
+ 
+    const opcionResaltada = opcionesMenu[nuevoIndice];
+    opcionResaltada.classList.add('active');
+    campoEditarResp.setAttribute('aria-activedescendant', opcionResaltada.id);
+    opcionResaltada.scrollIntoView({ block: 'nearest' });
+};
+ 
+function elegirResponsableEditar(usuario) {
+    responsableSeleccionadoEditar = usuario;
+    campoEditarResp.value = usuario.nombre_completo;
+    campoEditarResp.classList.remove('is-invalid');
+    ocultarMenuResponsableEditar();
+};
+ 
+async function buscarResponsableEnElServidorEditar(textoBuscado) {
+    numeroDeUltimaBusquedaEditar++;
+    const numeroDeEstaBusqueda = numeroDeUltimaBusquedaEditar;
+ 
+    let usuariosDeLaRespuesta = [];
+    let mensajeSiNoHayUsuarios = "No se encontraron usuarios";
+ 
+    try {
+        const respuesta = await fetch('/usuarios?busqueda=' + encodeURIComponent(textoBuscado));
+ 
+        if (!respuesta.ok) {
+            throw new Error(respuesta.status);
+        };
+ 
+        usuariosDeLaRespuesta = await respuesta.json();
+    } catch (error) {
+        console.error(error);
+        mensajeSiNoHayUsuarios = "No se pudo buscar usuarios. Intenta nuevamente.";
+    };
+ 
+    const hayUnaBusquedaNueva = numeroDeEstaBusqueda !== numeroDeUltimaBusquedaEditar;
+ 
+    if (hayUnaBusquedaNueva) {
+        return;
+    };
+ 
+    usuariosEncontradosEditar = usuariosDeLaRespuesta;
+    pintarMenuDeResponsableEditar(mensajeSiNoHayUsuarios);
+};
+ 
+function manejarEscrituraEnCampoResponsableEditar() {
+    responsableSeleccionadoEditar = null;
+ 
+    clearTimeout(temporizadorDeBusquedaResponsableEditar);
+ 
+    const textoEscrito = campoEditarResp.value.trim();
+ 
+    if (textoEscrito === "") {
+        numeroDeUltimaBusquedaEditar++;
+        usuariosEncontradosEditar = [];
+        ocultarMenuResponsableEditar();
+        return;
+    };
+ 
+    temporizadorDeBusquedaResponsableEditar = setTimeout(function () {
+        buscarResponsableEnElServidorEditar(textoEscrito);
+    }, MILISEGUNDOS_AL_ESCRIBIR);
+};
+ 
+function manejarTeclasEnCampoResponsableEditar(evento) {
+    const menuEstaAbierto = !menuDeResponsableEditar.hidden;
+ 
+    if (!menuEstaAbierto) {
+        return;
+    };
+ 
+    const cantidadDeUsuarios = usuariosEncontradosEditar.length;
+ 
+    if (evento.key === 'ArrowDown' && cantidadDeUsuarios > 0) {
+        evento.preventDefault();
+ 
+        let siguienteIndice = indiceUsuarioResaltadoEditar + 1;
+        if (siguienteIndice >= cantidadDeUsuarios) {
+            siguienteIndice = 0;
+        };
+        resaltarUsuarioDelMenuEditar(siguienteIndice);
+    };
+ 
+    if (evento.key === 'ArrowUp' && cantidadDeUsuarios > 0) {
+        evento.preventDefault();
+ 
+        let anteriorIndice = indiceUsuarioResaltadoEditar - 1;
+        if (anteriorIndice < 0) {
+            anteriorIndice = cantidadDeUsuarios - 1;
+        };
+        resaltarUsuarioDelMenuEditar(anteriorIndice);
+    };
+ 
+    if (evento.key === 'Enter') {
+        evento.preventDefault();
+ 
+        const hayUsuarioResaltado = indiceUsuarioResaltadoEditar >= 0;
+ 
+        if (hayUsuarioResaltado) {
+            elegirResponsableEditar(usuariosEncontradosEditar[indiceUsuarioResaltadoEditar]);
+        };
+    };
+ 
+    if (evento.key === 'Escape') {
+        evento.stopPropagation();
+        ocultarMenuResponsableEditar();
+    };
+};
+ 
+function manejarClicEnMenuResponsableEditar(evento) {
+    evento.preventDefault();
+ 
+    const opcionClicada = evento.target.closest('[role="option"]');
+ 
+    if (!opcionClicada) {
+        return;
+    };
+ 
+    const indiceClicado = Number(opcionClicada.dataset.indice);
+ 
+    elegirResponsableEditar(usuariosEncontradosEditar[indiceClicado]);
+};
+ 
+function limpiarBusquedaResponsableEditar() {
+    clearTimeout(temporizadorDeBusquedaResponsableEditar);
+    numeroDeUltimaBusquedaEditar++;
+ 
+    responsableSeleccionadoEditar = null;
+    usuariosEncontradosEditar = [];
+    ocultarMenuResponsableEditar();
+};
+ 
+/* ---------- FORMULARIO DE EDITAR TAREA ---------- */
+ 
+function actualizarContadorCaracteresEditar() {
+    contadorEditarInstr.textContent = campoEditarInstr.value.length + '/500';
+};
+ 
+/* Vacía el modal de editar y olvida la tarea que se estaba editando */
+function limpiarFormularioEditar() {
+    formEditarTarea.reset();
+    formEditarTarea.querySelectorAll('.is-invalid').forEach(function (campo) {
+        campo.classList.remove('is-invalid');
+    });
+    errorEditarTareaForm.hidden = true;
+    limpiarBusquedaResponsableEditar();
+    actualizarContadorCaracteresEditar();
+};
+ 
+/* Valida los 3 campos y envía el PATCH con los cambios */
+async function manejarEnvioDelFormularioDeEditarTarea(evento) {
+    evento.preventDefault();
+ 
+    const seEligioUnResponsable = responsableSeleccionadoEditar !== null;
+    let valorResponsable = '';
+ 
+    if (seEligioUnResponsable) {
+        valorResponsable = String(responsableSeleccionadoEditar.usuario_id);
+    };
+ 
+    const camposDelFormulario = [
+        { elemento: campoEditarTipo, valor: campoEditarTipo.value },
+        { elemento: campoEditarResp, valor: valorResponsable },
+        { elemento: campoEditarInstr, valor: campoEditarInstr.value.trim() }
+    ];
+ 
+    camposDelFormulario.forEach(function (campo) {
+        const campoEstaVacio = campo.valor === '';
+        campo.elemento.classList.toggle('is-invalid', campoEstaVacio);
+    });
+ 
+    const todosLosCamposEstanCompletos = camposDelFormulario.every(function (campo) {
+        return campo.valor !== '';
+    });
+ 
+    if (!todosLosCamposEstanCompletos) {
+        const textoEscritoEnResponsable = campoEditarResp.value.trim();
+        const escribioUnNombreSinElegirlo = textoEscritoEnResponsable !== '' && !seEligioUnResponsable;
+ 
+        errorEditarTareaForm.hidden = false;
+        if (escribioUnNombreSinElegirlo) {
+            errorEditarTareaForm.textContent = TEXTO_ERROR_RESPONSABLE_SIN_ELEGIR;
+        } else {
+            errorEditarTareaForm.textContent = TEXTO_ERROR_CAMPOS_OBLIGATORIOS;
+        };
+        return;
+    };
+ 
+    errorEditarTareaForm.hidden = true;
+ 
+    const datosEditados = {
+        tipo: campoEditarTipo.value,
+        usuario_id: responsableSeleccionadoEditar.usuario_id,
+        instruccion: campoEditarInstr.value.trim()
+    };
+ 
+    try {
+        const respuesta = await fetch('/tareas/' + idTareaEditando, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(datosEditados)
+        });
+ 
+        const resultado = await respuesta.json();
+ 
+        if (!respuesta.ok) {
+            throw new Error(resultado.mensaje);
+        };
+ 
+        /* Se actualiza la tarea en memoria con lo que confirmó el servidor */
+        const tareaActualizada = tareasDelLote[indiceTareaEditando];
+        tareaActualizada.tipo = resultado.tipo;
+        tareaActualizada.usuario_id = resultado.usuario_id;
+        tareaActualizada.responsable = resultado.responsable;
+        tareaActualizada.instruccion = resultado.instruccion;
+ 
+        pintarListaTareas();
+        controlVentanaEditarTarea.hide();
+    } catch (error) {
+        console.error(error);
+        errorEditarTareaForm.hidden = false;
+        errorEditarTareaForm.textContent = error.message || 'No se pudo guardar los cambios.';
+    };
+};
+
 /* ARRANQUE DE LA PAGINA */
 function registrarEventosDeLaPagina() {
     // Eventos para documento
@@ -809,6 +1126,18 @@ function registrarEventosDeLaPagina() {
 
     botonEliminarLote.addEventListener('click', eliminarLoteEnElServer);
     botonEliminarTarea.addEventListener('click', eliminarTareaEnElServer);
+
+    // Eventos para el modal de editar tarea
+    campoEditarInstr.addEventListener('input', actualizarContadorCaracteresEditar);
+    formEditarTarea.addEventListener('input', quitaErrorCampo);
+    formEditarTarea.addEventListener('change', quitaErrorCampo);
+    formEditarTarea.addEventListener('submit', manejarEnvioDelFormularioDeEditarTarea);
+ 
+    campoEditarResp.addEventListener('input', manejarEscrituraEnCampoResponsableEditar);
+    campoEditarResp.addEventListener('keydown', manejarTeclasEnCampoResponsableEditar);
+    campoEditarResp.addEventListener('blur', ocultarMenuResponsableEditar);
+    menuDeResponsableEditar.addEventListener('mousedown', manejarClicEnMenuResponsableEditar);
+    ventanaEditarTarea.addEventListener('hidden.bs.modal', limpiarFormularioEditar);
 };
 
 /* Carga el lote de la URL y arma la pagina */

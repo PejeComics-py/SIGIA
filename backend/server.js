@@ -597,6 +597,69 @@ app.delete("/tareas/:id", async (req,res) => {
     };
 });
 
+app.patch("/tareas/:id", async (req, res) => {
+    const TIPOS_DE_TAREA_VALIDOS = ["Preparar terreno", "Sembrar", "Regar", "Fertilizar", "Podar", "Cosechar"];
+ 
+    if (!req.body) {
+        return res.status(400).json({ mensaje: "La petición no trae datos." });
+    };
+ 
+    const idTarea = convertirEnIdValido(req.params.id);
+    const tipoDeTarea = convertirEnTextoLimpio(req.body.tipo);
+    const idResponsable = convertirEnIdValido(req.body.usuario_id);
+    const instruccion = convertirEnTextoLimpio(req.body.instruccion);
+ 
+    const idEsValido = idTarea !== null;
+    const tipoEsValido = TIPOS_DE_TAREA_VALIDOS.includes(tipoDeTarea);
+    const responsableEsValido = idResponsable !== null;
+    const instruccionEsValida = instruccion !== "" && instruccion.length <= 500;
+ 
+    if (!idEsValido || !tipoEsValido || !responsableEsValido || !instruccionEsValida) {
+        return res.status(400).json({ mensaje: "Datos de tarea inválidos." });
+    };
+ 
+    try {
+        connect_db = await mysql.createConnection(dbCredentials);
+ 
+        const respuestaDelUsuario = await connect_db.execute(
+            "SELECT CONCAT(nombres, ' ', apellidos) AS nombre_completo FROM usuario WHERE usuario_id = ?",
+            [idResponsable]
+        );
+        const filasDelUsuario = respuestaDelUsuario[0];
+ 
+        if (filasDelUsuario.length === 0) {
+            return res.status(400).json({ mensaje: "El usuario no existe" });
+        };
+ 
+        const nombreDelResponsable = filasDelUsuario[0].nombre_completo;
+ 
+        const respuestaDelUpdate = await connect_db.execute(
+            "UPDATE tarea SET tipo_tarea = ?, usuario_id = ?, instruccion = ? WHERE tarea_id = ?",
+            [tipoDeTarea, idResponsable, instruccion, idTarea]
+        );
+        const resultado = respuestaDelUpdate[0];
+ 
+        if (resultado.affectedRows === 0) {
+            return res.status(404).json({ mensaje: "No se encontró la tarea." });
+        };
+ 
+        res.json({
+            tarea_id: idTarea,
+            tipo: tipoDeTarea,
+            usuario_id: idResponsable,
+            responsable: nombreDelResponsable,
+            instruccion: instruccion
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ mensaje: "No se pudo guardar los cambios." });
+    } finally {
+        if (connect_db) {
+            await connect_db.end();
+        };
+    };
+});
+
 (async () => {
     await database.verificarBaseDeDatos();
     app.listen(3000, async () => {

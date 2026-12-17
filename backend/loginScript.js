@@ -47,16 +47,21 @@ submit.addEventListener("submit", async (button_event) => {
 		const result = await respuesta.json();
 
         /* Print result mensaje */
-		if(respuesta.ok) {
+		if (respuesta.ok) {
             console.log(result.mensaje);
             mostrarAlerta(result.mensaje, "success");
-            setTimeout(function() {
-                window.location.href = "frontend/sigiaHomepage.html"
+ 
+            localStorage.setItem("token", result.token);
+            localStorage.setItem("usuario_id", result.usuario_id);
+            localStorage.setItem("nombres", result.nombres);
+ 
+            setTimeout(function () {
+            window.location.href = "frontend/sigiaHomepage.html";
             }, 1500);
         } else {
             console.log(result.mensaje);
-            mostrarAlerta(result.mensaje, "danger")
-		}
+            mostrarAlerta(result.mensaje, "danger");
+        };
 	} catch(error){
         console.error("Error en la peticion: ", error);
         mostrarAlerta("No se pudo conectar con el servidor.", "danger")

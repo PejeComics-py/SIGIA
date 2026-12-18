@@ -7,7 +7,7 @@ const nodemailer = require("nodemailer");
 const crypto = require('crypto')
 const database = require('./database.js');
 const path = require("path");
-const { log } = require("console");
+const jwt = require("jsonwebtoken");
 
 const app = express();
 app.use(express.json()); // Allow retrieval of JSON forms 
@@ -22,6 +22,7 @@ const dbCredentials = {
 	password: "1111",
 	database: "sigia"
 };
+const CLAVE_SECRETA_JWT = "1111"; 
 
 let connect_db;
 
@@ -103,39 +104,72 @@ function escaparComodinesDeLike(texto) {
  
     return textoEscapado;
 }
+/* Funcion para verificar token*/
+function verificarToken(req, res, next) {
+    const cabeceraAuth = req.headers.authorization;
+ 
+    if (!cabeceraAuth || !cabeceraAuth.startsWith("Bearer ")) {
+        return res.status(401).json({ mensaje: "Debes iniciar sesión." });
+    }
+ 
+    const token = cabeceraAuth.slice("Bearer ".length);
+ 
+    try {
+        const datos = jwt.verify(token, CLAVE_SECRETA_JWT);
+        req.usuario_id = datos.usuario_id;
+        next();
+    } catch (error) {
+        res.status(401).json({ mensaje: "Tu sesión expiró. Inicia sesión de nuevo." });
+    }
+}
 
 /* ENDPOINT LOGEAR */
 app.post("/login", async (req,res) => {
     // Get list of email and ṕassword from the http request and verify it
-	
-    const {email, password} = req.body;
-	try {
-        connect_db = await mysql.createConnection(dbCredentials)
-		const [filas] = await connect_db.execute(
-			"SELECT * FROM usuario WHERE correo = ?", [email]
-		);
-
-		if(filas.length === 0) {
-			return res.status(401).json({ mensaje: "Usuario o contraseña incorrectos"});
-		}
-
-		const usuario = filas[0];
-   
-		const validar = await bcrypt.compare(password, usuario.contraseña);
-
-		if (validar) {
-			res.json({ mensaje: "¡Inicio exitoso!"});
-		} else {
-			res.status(401).json({ mensaje: "Usuario o contraseña incorrectos"});
-		} 
-	} catch (error){
-		console.error(error);
-		res.status(500).json({ mensaje: "Error en el server"});
-	} finally {  
-        if (connect_db){
-            await connect_db.end();
-        };
-    };
+    const { email, password } = req.body;
+ 
+    try {
+        connect_db = await mysql.createConnection(dbCredentials);
+ 
+        const respuesta = await connect_db.execute(
+            "SELECT * FROM usuario WHERE correo = ?", [email]
+        );
+        const filas = respuesta[0];
+ 
+        if (filas.length === 0) {
+            return res.status(401).json({ mensaje: "Usuario o contraseña incorrectos" });
+        }
+ 
+        const usuario = filas[0];
+        const contraseñaEsCorrecta = await bcrypt.compare(password, usuario.contraseña);
+ 
+        if (!contraseñaEsCorrecta) {
+            return res.status(401).json({ mensaje: "Usuario o contraseña incorrectos" });
+        }
+ 
+        /* El token lleva solo el usuario_id. Cualquiera puede LEER este dato
+         * (no está cifrado, solo codificado), pero nadie puede MODIFICARLO
+         * sin la clave secreta, porque la firma dejaría de coincidir. */
+        const token = jwt.sign(
+            { usuario_id: usuario.usuario_id },
+            CLAVE_SECRETA_JWT,
+            { expiresIn: "2h" }
+        );
+ 
+        res.json({
+            mensaje: "¡Inicio exitoso!",
+            token: token,
+            usuario_id: usuario.usuario_id,
+            nombres: usuario.nombres
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ mensaje: "Error en el server" });
+    } finally {
+        if (conexion) {
+            await conexion.end();
+        }
+    }
 });
 /*--- ENDPOINT REGISTRAR ---*/ 
 app.post("/register", async (req,res) => {

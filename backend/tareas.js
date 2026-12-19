@@ -1,4 +1,4 @@
-/* ---------- 1. Datos de apoyo ---------- */
+//* ---------- 1. Datos de apoyo ---------- */
  
 /* Texto visible de cada estado de tarea (el mismo que usa loteDetalle.js) */
 const TEXTO_DE_ESTADO_DE_TAREA = {
@@ -27,24 +27,30 @@ const ICONO_POR_TIPO_DE_TAREA = {
 const ICONO_POR_DEFECTO = 'bi-check2-square';
  
 /* Nombres de los días, en el orden que usa Date.getDay() (0 = domingo) */
-const NOMBRES_DE_LOS_DIAS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+/* Sin tilde a propósito: así los escribe el diseño de Figma */
+const NOMBRES_DE_LOS_DIAS = ['Domingo', 'Lunes', 'Martes', 'Miercoles', 'Jueves', 'Viernes', 'Sabado'];
  
 /* Cuántos días se muestran en el carrusel de arriba: hoy y los 4 siguientes */
 const CANTIDAD_DE_DIAS_EN_EL_CARRUSEL = 5;
  
+ 
+/* ---------- 2. Elementos de la página ---------- */
+ 
 const contenedorCarruselDias = document.getElementById('carruselDias');
 const contenedorListaMisTareas = document.getElementById('listaMisTareas');
 const mensajeSinTareas = document.getElementById('sinTareas');
-
+ 
+ 
+/* ---------- 3. Estado de la página ---------- */
+ 
 /* Todas las tareas que llegaron del servidor, sin filtrar */
 let todasLasTareas = [];
  
 let fechaSeleccionada = formatearFechaComoIso(obtenerFechaMasAdelante(0));
  
  
-/* TOKEN */
+/* ---------- 4. Sesión ---------- */
  
-/* Obtenemos el token guardado en el local storage */
 function obtenerToken() {
     return localStorage.getItem('token');
 };
@@ -55,7 +61,7 @@ function redirigirAlLogin() {
 };
  
  
-/* UTILIDADES FECHA Y TEXTO */
+/* ---------- 5. Utilidades de fecha y texto ---------- */
  
 function escaparHtml(texto) {
     let textoSeguro = String(texto);
@@ -130,7 +136,7 @@ function formatearHora(hora) {
 };
  
  
-/* CALENDARIO */
+/* ---------- 6. Carrusel de días ---------- */
  
 function construirColumnaDelDia(fecha, esElDiaSeleccionado) {
     const columna = document.createElement('div');
@@ -189,7 +195,7 @@ function manejarClicEnElCarrusel(evento) {
 };
  
  
-/* TAREAS */
+/* ---------- 7. Lista de tareas ---------- */
  
 function construirTarjetaDeTarea(tarea) {
     let claseCss = CLASE_CSS_POR_ESTADO[tarea.estado];
@@ -258,7 +264,9 @@ function pintarListaDeTareas() {
     });
 };
  
- /* trae las tareas desde la base datos */
+ 
+/* ---------- 8. Carga de las tareas ---------- */
+ 
 async function cargarMisTareas() {
     try {
         const respuesta = await fetch('/tareas', {
@@ -284,7 +292,9 @@ async function cargarMisTareas() {
     };
 };
  
-/* MAIN SCRIPT */
+ 
+/* ---------- 9. Arranque de la página ---------- */
+ 
 const tokenGuardado = obtenerToken();
  
 if (tokenGuardado === null) {

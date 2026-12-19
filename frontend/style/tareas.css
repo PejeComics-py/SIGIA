@@ -79,3 +79,6 @@
     border-top: 3px solid var(--sigia-green) !important;
 }
 
+/* Estado "pendiente" de una tarea (los otros tres ya existían) */
+.task-card-pending { background-color: var(--sigia-teal); }
+.node-pending { background-color: var(--sigia-teal); }

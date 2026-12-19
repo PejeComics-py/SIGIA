@@ -11,7 +11,7 @@
     <link href="style/tareas.css" rel="stylesheet">
 </head>
 <body class="bg-light min-vh-100 d-flex flex-column justify-content-between">
-
+ 
     <!-- CONTENEDOR PRINCIPAL RESPONSIVO -->
     <div class="container-fluid my-0 my-md-4 flex-grow-1 d-flex justify-content-center">
         <div class="row w-100 justify-content-center">
@@ -25,126 +25,23 @@
                         <h1 class="text-sigia-blue fw-bold fs-2 mb-4">Tareas</h1>
                         
                         <!-- Carrusel / Agenda Semanal Superior -->
-                        <div class="d-flex justify-content-between text-center border-bottom pb-3 px-1">
-                            <div class="day-column active">
-                                <div class="mb-1 text-secondary opacity-70">Miercoles</div>
-                                <div class="fw-bold fs-5 mb-1">1</div>
-                                <span class="day-dot"></span>
-                            </div>
-                            <div class="day-column text-secondary opacity-50">
-                                <div class="mb-1">Jueves</div>
-                                <div class="fw-bold fs-5 mb-1">2</div>
-                                <span class="day-dot"></span>
-                            </div>
-                            <div class="day-column text-secondary opacity-50">
-                                <div class="mb-1">Viernes</div>
-                                <div class="fw-bold fs-5 mb-1">3</div>
-                                <span class="day-dot"></span>
-                            </div>
-                            <div class="day-column text-secondary opacity-50">
-                                <div class="mb-1">Sabado</div>
-                                <div class="fw-bold fs-5 mb-1">4</div>
-                                <span class="day-dot"></span>
-                            </div>
-                            <div class="day-column text-secondary opacity-50">
-                                <div class="mb-1">Domingo</div>
-                                <div class="fw-bold fs-5 mb-1">5</div>
-                                <span class="day-dot"></span>
-                            </div>
-                        </div>
+                        <div id="carruselDias" class="d-flex justify-content-between text-center border-bottom pb-3 px-1"></div>
                     </div>
-
+ 
                     <!-- Flujo de Actividades (Timeline + Cards) -->
                     <div class="px-3 pb-4 timeline-container">
                         <!-- Línea de color de fondo guía -->
                         <div class="timeline-line"></div>
-
-                        <!-- Bloque Tarea 1: Podar - Lote B (Retrasada) -->
-                        <div class="d-flex align-items-start gap-3 mb-4">
-                            <div class="timeline-node node-delayed shadow-sm"></div>
-                            <div class="card task-card task-card-delayed w-100 shadow-sm">
-                                <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <h3 class="fs-5 fw-bold mb-0">Podar - Lote B</h3>
-                                    <i class="bi bi-scissors fs-4"></i> <!-- Icono representativo de podar -->
-                                </div>
-                                <div class="d-flex justify-content-between align-items-center pt-2 small opacity-90">
-                                    <span class="fw-bold">Retrasada</span>
-                                    <span>Ayer - 04:00 p.m</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Bloque Tarea 2: Regar - Lote A (En Progreso) -->
-                        <div class="d-flex align-items-start gap-3 mb-4">
-                            <div class="timeline-node node-progress shadow-sm"></div>
-                            <div class="card task-card task-card-progress w-100 shadow-sm">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <h3 class="fs-5 fw-bold mb-0">Regar - Lote A</h3>
-                                    <i class="bi bi-droplet-fill fs-4"></i>
-                                </div>
-                                <p class="mb-2 text-white-50" style="font-size: 0.75rem;">Regar lote A</p>
-                                <div class="d-flex justify-content-between align-items-center small opacity-90">
-                                    <span class="fw-bold">En Progreso</span>
-                                    <span>Hoy - 12:00 p.m</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Bloque Tarea 3: Regar - Lote D (En Progreso) -->
-                        <div class="d-flex align-items-start gap-3 mb-4">
-                            <div class="timeline-node node-progress shadow-sm"></div>
-                            <div class="card task-card task-card-progress w-100 shadow-sm">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <h3 class="fs-5 fw-bold mb-0">Regar - Lote D</h3>
-                                    <i class="bi bi-droplet-fill fs-4"></i>
-                                </div>
-                                <p class="mb-2 text-white-50" style="font-size: 0.75rem;">Regar lote D</p>
-                                <div class="d-flex justify-content-between align-items-center small opacity-90">
-                                    <span class="fw-bold">En Progreso</span>
-                                    <span>Hoy - 02:00 p.m</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Bloque Tarea 4: Fertilizante - Lote A (Completada) -->
-                        <div class="d-flex align-items-start gap-3 mb-4">
-                            <div class="timeline-node node-completed shadow-sm"></div>
-                            <div class="card task-card task-card-completed w-100 shadow-sm">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <h3 class="fs-5 fw-bold mb-0">Fertilizante - Lote A</h3>
-                                    <i class="bi bi-flower1 fs-4"></i> <!-- Icono de planta/brote -->
-                                </div>
-                                <p class="mb-2 text-white-50" style="font-size: 0.75rem;">Aplicar fertilizante a lote A</p>
-                                <div class="d-flex justify-content-between align-items-center small opacity-90">
-                                    <span class="fw-bold">Completada</span>
-                                    <span>Hoy - 10:00 a.m</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Bloque Tarea 5: Fertilizante - Lote B (Completada) -->
-                        <div class="d-flex align-items-start gap-3 mb-4">
-                            <div class="timeline-node node-completed shadow-sm"></div>
-                            <div class="card task-card task-card-completed w-100 shadow-sm">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <h3 class="fs-5 fw-bold mb-0">Fertilizante - Lote B</h3>
-                                    <i class="bi bi-flower1 fs-4"></i>
-                                </div>
-                                <p class="mb-2 text-white-50" style="font-size: 0.75rem;">Aplicar fertilizante a lote B</p>
-                                <div class="d-flex justify-content-between align-items-center small opacity-90">
-                                    <span class="fw-bold">Completada</span>
-                                    <span>Hoy - 07:00 a.m</span>
-                                </div>
-                            </div>
-                        </div>
-
+ 
+                        <div id="listaMisTareas"></div>
+                        <p id="sinTareas" class="text-center text-secondary small" hidden>No tienes tareas asignadas en este rango.</p>
                     </div>
-
+ 
                 </div>
             </div>
         </div>
     </div>
-
+ 
     <!-- MENÚ DE NAVEGACIÓN INFERIOR (Pestaña Mis Tareas activa) -->
     <div class="bg-white border-top shadow w-100 position-sticky bottom-0 z-3">
         <div class="container-fluid">
@@ -155,7 +52,7 @@
                             <i class="bi bi-house-door d-block fs-4"></i>
                             <span class="small fw-bold">Home</span>
                         </a>
-                        <a class="nav-link nav-link-sigia active py-2 text-center" href="sigiaTasks.html">
+                        <a class="nav-link nav-link-sigia active py-2 text-center" href="sigiaTareas.html">
                             <i class="bi bi-calendar-check-fill d-block fs-4"></i>
                             <span class="small fw-bold">Tareas</span>
                         </a>
@@ -172,8 +69,9 @@
             </div>
         </div>
     </div>
-
+ 
     <!-- Bootstrap 5.3 JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="../backend/tareas.js"></script>
 </body>
 </html>

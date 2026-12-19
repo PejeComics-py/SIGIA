@@ -166,8 +166,8 @@ app.post("/login", async (req,res) => {
         console.error(error);
         res.status(500).json({ mensaje: "Error en el server" });
     } finally {
-        if (conexion) {
-            await conexion.end();
+        if (connect_db) {
+            await connect_db.end();
         }
     }
 });
@@ -692,6 +692,40 @@ app.patch("/tareas/:id", async (req, res) => {
             await connect_db.end();
         };
     };
+});
+
+app.get("/tareas", verificarToken, async (req, res) => {
+    try {
+        connect_db = await mysql.createConnection(dbCredentials);
+ 
+        const respuestaDeLaBase = await connect_db.execute(
+            "SELECT t.tarea_id, t.tipo_tarea AS tipo, t.instruccion, " +
+            "       DATE_FORMAT(t.fecha_tarea, '%Y-%m-%d') AS fecha, " +
+            "       DATE_FORMAT(t.fecha_tarea, '%H:%i') AS hora, " +
+            "       t.estado_tarea AS estado, " +
+            "       t.lote_id, l.nombre_lote, " +
+            "       CASE " +
+            "           WHEN t.estado_tarea <> 'completada' AND t.fecha_tarea < NOW() " +
+            "               THEN 'retrasada' " +
+            "           ELSE t.estado_tarea " +
+            "       END AS estado_visual " +
+            "FROM tarea t " +
+            "LEFT JOIN lote l ON l.lote_id = t.lote_id " +
+            "WHERE t.usuario_id = ? " +
+            "ORDER BY t.fecha_tarea",
+            [req.usuario_id]
+        );
+        const tareas = respuestaDeLaBase[0];
+ 
+        res.json(tareas);
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ mensaje: "No se pudieron cargar las tareas." });
+    } finally {
+        if (connect_db) {
+            await connect_db.end();
+        }
+    }
 });
 
 (async () => {

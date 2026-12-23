@@ -2,14 +2,12 @@
  
 /* Texto visible de cada estado de tarea (el mismo que usa loteDetalle.js) */
 const TEXTO_DE_ESTADO_DE_TAREA = {
-    pendiente: 'Pendiente',
     progreso: 'En progreso',
     completada: 'Completada',
     retrasada: 'Retrasada'
 };
  
 const CLASE_CSS_POR_ESTADO = {
-    pendiente: 'pending',
     progreso: 'progress',
     completada: 'completed',
     retrasada: 'delayed'
@@ -46,7 +44,9 @@ const mensajeSinTareas = document.getElementById('sinTareas');
 /* Todas las tareas que llegaron del servidor, sin filtrar */
 let todasLasTareas = [];
  
-let fechaSeleccionada = formatearFechaComoIso(obtenerFechaMasAdelante(0));
+/* null = sin filtro (se muestran todas las tareas). Al hacer clic en un día
+ * del carrusel, aquí se guarda ese día y la lista se filtra a esa fecha. */
+let fechaSeleccionada = null;
  
  
 /* ---------- 4. Sesión ---------- */
@@ -83,6 +83,11 @@ function obtenerFechaMasAdelante(cantidadDeDias) {
     return fecha;
 };
  
+/* Indica si una fecha (en formato "aaaa-mm-dd") es la de hoy */
+function esLaFechaDeHoy(fechaIso) {
+    return fechaIso === formatearFechaComoIso(obtenerFechaMasAdelante(0));
+};
+ 
 /* Convierte un objeto Date en texto "aaaa-mm-dd" */
 function formatearFechaComoIso(fecha) {
     const anio = fecha.getFullYear();
@@ -113,25 +118,49 @@ function obtenerTextoDeCuando(fechaIso) {
  
     return `${dia}-${mes}-${anio}`;
 };
+
+function obtenerClaveEstadoTarea(tarea) {
+    const origen = (tarea && (tarea.estado_visual || tarea.estado)) || '';
+    const clave = String(origen).trim().toLowerCase().replaceAll(' ', '_');
+
+    if (clave === 'completada' || clave === 'completado') {
+        return 'completada';
+    }
+    if (clave === 'retrasada' || clave === 'retrasado') {
+        return 'retrasada';
+    }
+    if (clave === 'progreso' || clave === 'en_progreso') {
+        return 'progreso';
+    }
+    return 'progreso';
+}
  
 /* Convierte una hora de 24 horas ("09:05") al formato de 12 horas ("09:05 a.m") */
 function formatearHora(hora) {
+    if (!hora || typeof hora !== 'string') {
+        return '--:--';
+    }
+
     const partes = hora.split(':');
-    const minutos = partes[1];
+    const minutos = partes[1] || '00';
     let horas = Number(partes[0]);
- 
+
+    if (Number.isNaN(horas)) {
+        return '--:--';
+    }
+
     let periodo = 'a.m';
     if (horas >= 12) {
         periodo = 'p.m';
-    };
- 
+    }
+
     horas = horas % 12;
     if (horas === 0) {
         horas = 12;
-    };
- 
+    }
+
     const horasConCero = String(horas).padStart(2, '0');
- 
+
     return `${horasConCero}:${minutos} ${periodo}`;
 };
  
@@ -166,9 +195,14 @@ function pintarCarruselDeDias() {
     for (let indice = 0; indice < CANTIDAD_DE_DIAS_EN_EL_CARRUSEL; indice++) {
         const fechaDeLaColumna = obtenerFechaMasAdelante(indice);
         const fechaDeLaColumnaComoIso = formatearFechaComoIso(fechaDeLaColumna);
-        const esElDiaSeleccionado = fechaDeLaColumnaComoIso === fechaSeleccionada;
+        let estaResaltada;
+        if (fechaSeleccionada === null) {
+            estaResaltada = esLaFechaDeHoy(fechaDeLaColumnaComoIso);
+        } else {
+            estaResaltada = fechaDeLaColumnaComoIso === fechaSeleccionada;
+        };
  
-        const columnaNueva = construirColumnaDelDia(fechaDeLaColumna, esElDiaSeleccionado);
+        const columnaNueva = construirColumnaDelDia(fechaDeLaColumna, estaResaltada);
         contenedorCarruselDias.appendChild(columnaNueva);
     };
 };
@@ -198,46 +232,48 @@ function manejarClicEnElCarrusel(evento) {
 /* ---------- 7. Lista de tareas ---------- */
  
 function construirTarjetaDeTarea(tarea) {
-    let claseCss = CLASE_CSS_POR_ESTADO[tarea.estado];
+    const claveEstado = obtenerClaveEstadoTarea(tarea);
+
+    let claseCss = CLASE_CSS_POR_ESTADO[claveEstado];
     if (claseCss === undefined) {
-        claseCss = 'pending';
+        claseCss = 'progress';
     };
- 
-    let textoDelEstado = TEXTO_DE_ESTADO_DE_TAREA[tarea.estado];
+
+    let textoDelEstado = TEXTO_DE_ESTADO_DE_TAREA[claveEstado];
     if (textoDelEstado === undefined) {
         textoDelEstado = tarea.estado;
     };
- 
+
     let icono = ICONO_POR_TIPO_DE_TAREA[tarea.tipo];
     if (icono === undefined) {
         icono = ICONO_POR_DEFECTO;
     };
- 
+
     let nombreDelLote = 'Sin lote asignado';
     if (tarea.nombre_lote !== null && tarea.nombre_lote !== undefined) {
         nombreDelLote = tarea.nombre_lote;
     };
- 
+
     const textoDeCuando = obtenerTextoDeCuando(tarea.fecha);
     const textoDeLaHora = formatearHora(tarea.hora);
- 
+
     const bloqueDeLaTarea = document.createElement('div');
     bloqueDeLaTarea.className = 'd-flex align-items-start gap-3 mb-4';
- 
+
     bloqueDeLaTarea.innerHTML = `
-        <div class="timeline-node node-${claseCss} shadow-sm"></div>
-        <div class="card task-card task-card-${claseCss} w-100 shadow-sm">
+        <div class="timeline-node node-${escaparHtml(claseCss)} shadow-sm"></div>
+        <div class="card task-card task-card-${escaparHtml(claseCss)} w-100 shadow-sm">
             <div class="d-flex justify-content-between align-items-center mb-1">
                 <h3 class="fs-5 fw-bold mb-0">${escaparHtml(tarea.tipo)} - ${escaparHtml(nombreDelLote)}</h3>
-                <i class="bi ${icono} fs-4"></i>
+                <i class="bi ${escaparHtml(icono)} fs-4"></i>
             </div>
             <p class="mb-2 text-white-50" style="font-size: 0.75rem;">${escaparHtml(tarea.instruccion)}</p>
             <div class="d-flex justify-content-between align-items-center small opacity-90">
                 <span class="fw-bold">${escaparHtml(textoDelEstado)}</span>
-                <span>${textoDeCuando} - ${textoDeLaHora}</span>
+                <span>${escaparHtml(textoDeCuando)} - ${escaparHtml(textoDeLaHora)}</span>
             </div>
         </div>`;
- 
+
     return bloqueDeLaTarea;
 };
  

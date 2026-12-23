@@ -110,7 +110,7 @@ function verificarToken(req, res, next) {
  
     if (!cabeceraAuth || !cabeceraAuth.startsWith("Bearer ")) {
         return res.status(401).json({ mensaje: "Debes iniciar sesión." });
-    }
+    };
  
     const token = cabeceraAuth.slice("Bearer ".length);
  
@@ -120,8 +120,18 @@ function verificarToken(req, res, next) {
         next();
     } catch (error) {
         res.status(401).json({ mensaje: "Tu sesión expiró. Inicia sesión de nuevo." });
-    }
-}
+    };
+};
+
+async function actualizarTareasRetrasadas(conexion) {
+    await conexion.execute(
+        `UPDATE tarea
+         SET estado_tarea = 'retrasada'
+         WHERE LOWER(TRIM(estado_tarea)) NOT IN ('completada', 'retrasada')
+           AND fecha_tarea < NOW()`
+    );
+};
+
 
 /* ENDPOINT LOGEAR */
 app.post("/login", async (req,res) => {
@@ -492,7 +502,7 @@ app.get("/usuarios", async (req,res) => {
 /* ENDPOINT PARA TAREAS */
 app.post('/lotes/:id/tareas', async (req,res) => {
     /* Constantes que se utilizan para guardar la tarea */
-    const ESTADO_INICIAL_DE_TAREA = "pendiente";
+    const ESTADO_INICIAL_DE_TAREA = "progreso";
     const TIPOS_DE_TAREA_VALIDOS = ["Preparar terreno", "Sembrar", "Regar", "Fertilizar", "Podar", "Cosechar"];
  
     if (!req.body) {
@@ -527,6 +537,8 @@ app.post('/lotes/:id/tareas', async (req,res) => {
  
     try {
         connect_db = await mysql.createConnection(dbCredentials);
+        
+        actualizarTareasRetrasadas(connect_db);
  
         const respuestaDelUsuario = await connect_db.execute("SELECT CONCAT(nombres, ' ', apellidos) AS nombre_completo FROM usuario WHERE usuario_id = ?", [idResponsable])
  
@@ -584,7 +596,11 @@ app.get("/lotes/:id/tareas", async (req,res) => {
             t.instruccion,
             DATE_FORMAT(t.fecha_tarea, \'%Y-%m-%d\') AS fecha,
             DATE_FORMAT(t.fecha_tarea, \'%H:%i\') AS hora,
-            t.estado_tarea AS estado,
+            CASE 
+               WHEN LOWER(TRIM(t.estado_tarea)) <> 'completada' AND t.fecha_tarea < NOW()
+                    THEN 'retrasada'
+                ELSE LOWER(TRIM(t.estado_tarea)) 
+            END AS estado,
             t.usuario_id,
             CONCAT(u.nombres, \' \', u.apellidos) AS responsable
             FROM tarea t LEFT JOIN usuario u ON u.usuario_id = t.usuario_id WHERE t.lote_id = ? ORDER BY t.fecha_tarea, t.tarea_id`, [idLote]);
@@ -697,17 +713,19 @@ app.patch("/tareas/:id", async (req, res) => {
 app.get("/tareas", verificarToken, async (req, res) => {
     try {
         connect_db = await mysql.createConnection(dbCredentials);
+
+        actualizarTareasRetrasadas(connect_db);
  
         const respuestaDeLaBase = await connect_db.execute(
-            "SELECT t.tarea_id, t.tipo_tarea AS tipo, t.instruccion, " +
+           "SELECT t.tarea_id, t.tipo_tarea AS tipo, t.instruccion, " +
             "       DATE_FORMAT(t.fecha_tarea, '%Y-%m-%d') AS fecha, " +
             "       DATE_FORMAT(t.fecha_tarea, '%H:%i') AS hora, " +
-            "       t.estado_tarea AS estado, " +
+            "       LOWER(TRIM(t.estado_tarea)) AS estado, " +
             "       t.lote_id, l.nombre_lote, " +
             "       CASE " +
-            "           WHEN t.estado_tarea <> 'completada' AND t.fecha_tarea < NOW() " +
+            "           WHEN LOWER(TRIM(t.estado_tarea)) <> 'completada' AND t.fecha_tarea < NOW() " +
             "               THEN 'retrasada' " +
-            "           ELSE t.estado_tarea " +
+            "           ELSE LOWER(TRIM(t.estado_tarea)) " +
             "       END AS estado_visual " +
             "FROM tarea t " +
             "LEFT JOIN lote l ON l.lote_id = t.lote_id " +

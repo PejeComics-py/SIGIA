@@ -8,9 +8,8 @@ const ESTADO_LOTE = {
 
 /* Dictionary para estados de tarea*/
 const ESTADO_TAREA = {
-    pendiente: 'Pendiente',
     completada: 'Completada',
-    progeso: 'En progreso',
+    progreso: 'En progreso',
     retrasada: 'Retrasada'
 }; 
 /* Mensaje de lote no encontrado */
@@ -121,8 +120,8 @@ function formatearFecha(fecha) {
 /* Recordems que el formato que traemos es HH:MM */
 function formatearHora(hora) {
     const partes = hora.split(':');
-    let horas = Number(partes[1]);
-    const minutos = partes[0];
+    let horas = Number(partes[0]);
+    const minutos = partes[1];
 
     let periodo;
 
